@@ -34,6 +34,9 @@ namespace
     double elemental_specialization;     //* multiplier to the total damage of every attack (1.0 = none)
     double skill_boost_pct;              //* dmg% for SkillType::Skill moves (Skill Boost engraving)
     double ultimate_bonus_pct;           //* dmg% for SkillType::Ultimate moves (ultimate engraving)
+    bool uses_spirit_gauge;              //* weapon modifier from the Spirit Gauge level
+    double gauge_drop_bonus_pct;         //* dmg% per stack, gained each time the gauge drops a level
+    int gauge_drop_max_stacks;
 
     //* Engraving dmg% that applies to this kind of move
     double moveBonus(SkillType type) const
@@ -49,7 +52,8 @@ namespace
   //! Add new characters here
   const std::vector<Character> CHARACTERS = {
     {Midori::NAME, &Midori::skills, &Midori::visages, [](const Stats &s) { return Midori(s).getCorePassive(); },
-     Midori::ELEMENTAL_SPECIALIZATION, Midori::SKILL_BOOST_PCT, Midori::ULTIMATE_BONUS_PCT},
+     Midori::ELEMENTAL_SPECIALIZATION, Midori::SKILL_BOOST_PCT, Midori::ULTIMATE_BONUS_PCT,
+     Midori::USES_SPIRIT_GAUGE, Midori::GAUGE_DROP_BONUS_PCT, Midori::GAUGE_DROP_MAX_STACKS},
   };
 
   //* Chosen buddy and tier (no buddy = every buff 0)
@@ -80,12 +84,26 @@ namespace
     }
   };
 
+  //* Spirit Gauge level (0 none, 1 white, 2 yellow, 3 red) and stacks from dropping levels
+  struct GaugeState
+  {
+    int level = 0;
+    int stacks = 0;
+  };
+
+  const char *gaugeName(int level)
+  {
+    static const char *names[] = {"none", "white", "yellow", "red"};
+    return names[std::clamp(level, 0, mhoMath::SPIRIT_GAUGE_MAX)];
+  }
+
   struct Hit
   {
     std::string skill;
     std::string attack;
     float mv;
     SkillType type;
+    GaugeState gauge; //* gauge when this hit landed (before its own change)
     Damage dmg;
   };
 
@@ -322,7 +340,7 @@ namespace
     return c;
   }
 
-  Damage attackDamage(const Calc &c, float mv, SkillType type)
+  Damage attackDamage(const Calc &c, float mv, SkillType type, const GaugeState &g = {})
   {
     const Stats &s = c.stats;
     mhoMath::Buffs buffs;
@@ -335,13 +353,16 @@ namespace
     buffs.visage_core_phy_pct = c.visage->getCorePhyBuff();
     buffs.visage_core_elem_pct = c.visage->getCoreElemBuff();
     buffs.move_bonus_pct = c.character->moveBonus(type);
+    if (c.character->uses_spirit_gauge)
+      buffs.gauge_stack_pct = c.character->gauge_drop_bonus_pct * g.stacks;
+    const double weapon_mod = c.character->uses_spirit_gauge ? mhoMath::spirit_gauge_mult(g.level) : 1.0;
 
     auto hit = [&](mhoMath::CritMode mode) {
       const double phys = mhoMath::physical_atk(s.getAd(), s.getAff(), buffs, PHYS_CRIT_DMG_PCT,
                                                 c.hzv.weapon, mode);
       const double elem = mhoMath::elemental_atk(s.getElemAd(), s.getAff(), s.getElemPercentage(), buffs,
                                                  s.getElemCrit(), c.hzv.elem, mode);
-      return mhoMath::skill_dmg(phys, elem, mv, c.elemental_specialization);
+      return mhoMath::skill_dmg(phys, elem, mv, c.elemental_specialization, weapon_mod);
     };
 
     return {hit(mhoMath::CritMode::Normal), hit(mhoMath::CritMode::Crit), hit(mhoMath::CritMode::Average)};
@@ -458,6 +479,20 @@ namespace
         options.push_back({&skill, &attack});
 
     std::vector<Hit> hits;
+    GaugeState gauge; //* current Spirit Gauge, changed by each hit
+
+    //* What an attack does to the gauge after it hits
+    auto applyGauge = [&](Gauge change) {
+      if (!character.uses_spirit_gauge)
+        return;
+      if (change == Gauge::Up)
+        gauge.level = std::min(gauge.level + 1, mhoMath::SPIRIT_GAUGE_MAX);
+      else if (change == Gauge::Down && gauge.level > 0)
+      {
+        --gauge.level;
+        gauge.stacks = std::min(gauge.stacks + 1, character.gauge_drop_max_stacks);
+      }
+    };
 
     while (true)
     {
@@ -473,6 +508,10 @@ namespace
                 << "  Skill Boost: +" << character.skill_boost_pct << "% (skills)"
                 << " | Ultimate: +" << character.ultimate_bonus_pct << "% (ultimate)\n";
       printHzv(hzv);
+      if (character.uses_spirit_gauge)
+        std::cout << "  Spirit Gauge: " << gaugeName(gauge.level) << " (x" << mhoMath::spirit_gauge_mult(gauge.level)
+                  << ") | Gauge drop stacks: " << gauge.stacks << "/" << character.gauge_drop_max_stacks
+                  << " (+" << character.gauge_drop_bonus_pct * gauge.stacks << "% dmg)\n";
 
       // Attacks grouped by skill, numbered across all skills
       std::cout << std::fixed << std::setprecision(1);
@@ -488,7 +527,9 @@ namespace
           ++n;
           std::cout << "  " << std::setw(3) << n << ") " << std::left << std::setw(30)
                     << attack.getName() << std::right << std::setw(7) << attack.getMv() << "%";
-          printDamage(attackDamage(calc, attack.getMv(), skill.getType()));
+          printDamage(attackDamage(calc, attack.getMv(), skill.getType(), gauge));
+          if (attack.getGauge() != Gauge::None)
+            std::cout << (attack.getGauge() == Gauge::Up ? "  gauge +1" : "  gauge -1");
           std::cout << "\n";
         }
       }
@@ -505,8 +546,19 @@ namespace
       }
       std::cout << std::defaultfloat << std::setprecision(6);
 
-      std::cout << "\n  Pick an attack number, or:  F) Finish   U) Undo last hit   C) Cancel combo\n";
-      const int opt = readOption(static_cast<int>(options.size()), "FUC");
+      std::cout << "\n  Pick an attack number, or:  F) Finish   U) Undo last hit   C) Cancel combo";
+      if (character.uses_spirit_gauge)
+        std::cout << "   G) Set Spirit Gauge";
+      std::cout << "\n";
+      const int opt = readOption(static_cast<int>(options.size()), character.uses_spirit_gauge ? "FUCG" : "FUC");
+
+      if (opt == -'G')
+      {
+        gauge.level = readNumber<int>("Spirit Gauge level (0 none, 1 white, 2 yellow, 3 red)", gauge.level, 0,
+                                      mhoMath::SPIRIT_GAUGE_MAX);
+        gauge.stacks = readNumber<int>("Gauge drop stacks", gauge.stacks, 0, character.gauge_drop_max_stacks);
+        continue;
+      }
 
       if (opt == -'F')
       {
@@ -524,6 +576,7 @@ namespace
         else
         {
           std::cout << "  Removed: " << hits.back().attack << "\n";
+          gauge = hits.back().gauge; //* back to the gauge before that hit
           hits.pop_back();
         }
         continue;
@@ -532,8 +585,9 @@ namespace
         return std::nullopt;
 
       const Option &o = options[opt - 1];
-      const Damage dmg = attackDamage(calc, o.attack->getMv(), o.skill->getType());
-      hits.push_back({o.skill->getName(), o.attack->getName(), o.attack->getMv(), o.skill->getType(), dmg});
+      const Damage dmg = attackDamage(calc, o.attack->getMv(), o.skill->getType(), gauge);
+      hits.push_back({o.skill->getName(), o.attack->getName(), o.attack->getMv(), o.skill->getType(), gauge, dmg});
+      applyGauge(o.attack->getGauge()); //* the hit uses the gauge it landed with, then changes it
       std::cout << "  + " << o.attack->getName() << std::fixed << std::setprecision(1)
                 << ": normal " << dmg.normal << " | crit " << dmg.crit << " | average " << dmg.avg
                 << std::defaultfloat << std::setprecision(6) << "\n";
@@ -582,7 +636,7 @@ namespace
       const Calc calc = makeCalc(character, stats, buddy, *v, hzv);
       double total = 0.0;
       for (const Hit &h : hits)
-        total += attackDamage(calc, h.mv, h.type).avg; //* compare by average damage
+        total += attackDamage(calc, h.mv, h.type, h.gauge).avg; //* compare by average damage
       rows.push_back({v, total});
       if (v == &current)
         current_total = total;

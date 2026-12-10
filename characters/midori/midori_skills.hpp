@@ -6,6 +6,9 @@
 #include <vector>
 
 //! Midori moveset (Classic). Every mv is the Motion Value in % (26.4% -> 26.4f)
+//* Spirit Gauge: add Gauge::Up or Gauge::Down after the mv for attacks that raise or lower it
+//*   Attack("Spirit Slash III", 131.1f, Gauge::Up),
+//* Leave it out (= Gauge::None) for attacks that don't change it
 //* Usage: midori::CHAIN_SLASH.attack("Chain Slash III").getMv()
 namespace midori
 {
@@ -27,7 +30,7 @@ namespace midori
     Attack("Sliding Slash", 26.4f),
     // Standing Spin Slash
     Attack("Side Slash", 69.0f),
-    Attack("Peerless Slash", 136.8f),
+    Attack("Peerless Slash", 136.8f, Gauge::Up),
   });
 
   //* Skill 1 | Adventure: Attack
@@ -35,16 +38,16 @@ namespace midori
     // Spirit Slash
     Attack("Spirit Slash I", 40.3f),
     Attack("Spirit Slash II", 44.8f),
-    Attack("Spirit Slash III", 131.1f),
+    Attack("Spirit Slash III", 131.1f, Gauge::Up),
     // Spirit Step Slash
     Attack("Spirit Step Slash", 44.8f),
     // Charged Spirit Blade
-    Attack("Charged Spirit Blade", 58.6f),
+    Attack("Charged Spirit Blade", 58.6f, Gauge::Up),
   }, SkillType::Skill);
 
   //* Skill 2 | Adventure: Attack
   inline const Skill BLADE_OF_TRUTH("Blade of Truth", {
-    Attack("Blade of Truth", 48.3f),
+    Attack("Blade of Truth", 48.3f, Gauge::Up),
     Attack("Blade of Truth - Rupture I", 101.2f),
     Attack("Blade of Truth - Rupture II", 63.2f),
   }, SkillType::Skill);
@@ -52,13 +55,15 @@ namespace midori
   //* Skill 3 | Adventure: Burst
   inline const Skill MOMENT_OF_INSIGHT("Moment of Insight", {
     // Moment of Insight I
-    Attack("Moment of Insight I", 88.5f),
+    Attack("Moment of Insight I", 88.5f, Gauge::Down),
     // Moment of Insight II
-    Attack("Moment of Insight II", 141.4f),
-    Attack("Great Moment of Insight II", 177.1f),
+    Attack("Moment of Insight II", 141.4f, Gauge::Down),
+    Attack("Great Moment of Insight II", 177.1f, Gauge::Down),
     // Moment of Insight III
-    Attack("Moment of Insight III", 282.9f),
-    Attack("Great Moment of Insight III", 354.2f),
+    Attack("Moment of Insight III", 282.9f, Gauge::Down),
+    Attack("Great Moment of Insight III", 354.2f, Gauge::Down),
+    // Parry Burst: no damage, only raises the Spirit Gauge
+    Attack("Parry Burst", 0.0f, Gauge::Up),
   }, SkillType::Skill);
 
   //* Ultimate

@@ -25,7 +25,7 @@ You need `g++` with C++17 support. The Makefile picks up every `.cpp` in the pro
 3. **Choose a buddy** and its tier (1 to 3), or `N` for no buddy.
 4. **Choose a visage**, or `N` for no visage. A loadout has one visage, and only the character's own visages are listed.
 5. **Enter hitzone values** (HZV) for the weapon and the element. `100` means 1:1.
-6. **Build a combo**: pick attacks by number. `U` undoes the last hit, `F` finishes and saves the combo, `C` cancels it.
+6. **Build a combo**: pick attacks by number. `U` undoes the last hit, `F` finishes and saves the combo, `C` cancels it. For Midori, `G` sets the Spirit Gauge level and drop stacks by hand (for example, to start a combo on red).
 7. Make another combo with the same setup, change the stats, buddy, visage or hitzones, start a new loadout, or list every combo saved in this session.
 8. **Compare visages**: reruns your last combo with each of the character's visages (and with none), keeping everything else the same. The results are sorted from most to least damage, with the % difference from your current visage.
 
@@ -51,7 +51,7 @@ You need `g++` with C++17 support. The Makefile picks up every `.cpp` in the pro
 Each hit is calculated as:
 
 ```
-damage = (physical × MV%/2 + elemental × MV%/2) × Elemental Specialization
+damage = (physical × MV%/2 + elemental × MV%/2) × Elemental Specialization × Spirit Gauge
 
 physical  = Physical Attack  × Crit × (1 + Dmg% + Visage phys% + Visage core phys)                        × HZV weapon / 100
 elemental = Elemental Attack × Crit × (1 + Dmg% + Elemental% + Buddy core passive + Visage core elem) × HZV element / 100
@@ -89,6 +89,12 @@ elemental = Elemental Attack × Crit × (1 + Dmg% + Elemental% + Buddy core pass
   - Basic attacks and evades get neither.
   > ⚠️ We assume both bonuses go into the shared Dmg% bucket, following Game8's rule that flat "+X% damage" bonuses usually do. If they multiply separately, skills and especially the ultimate will come out higher in game.
 - **Elemental Specialization** (Midori): multiplies the total damage of every attack by **×1.35**, after everything else.
+- **Spirit Gauge** (Midori): multiplies the whole hit by the gauge level it lands with: none **×1.00**, white **×1.05**, yellow **×1.10**, red **×1.20**. White and red were tested in game; yellow comes from [GameWith's Long Sword guide](https://gamewith.ai/monster-hunter-outlanders/en/articles/long-sword-guide), which cites the in-game tutorial.
+  - Each attack can raise or lower the gauge one level. Mark it in `midori_skills.hpp` with `Gauge::Up` or `Gauge::Down` after the motion value, for example `Attack("Spirit Slash III", 131.1f, Gauge::Up)`. Attacks without it don't change the gauge.
+  - An attack's own damage uses the gauge it lands with; the change happens after it hits.
+  - A gauge-lowering attack on an empty gauge does nothing: the gauge stays empty and no drop stack is gained.
+  - **Gauge drop passive**: each time the gauge drops a level, Midori gets **+5% damage** (Dmg% bucket), up to **3 stacks**. Stacks last for the rest of the combo.
+  - Combos start with an empty gauge and no stacks.
 - **Hitzone values** (weapon and element), set by hand for now -  Some standard values are: (https://thehunterpedia.com/monster-hunter-outlanders/monsters)
   - Non-Radiants weak to element: 80 / 95
   - Radiants weak to element 80 / 500

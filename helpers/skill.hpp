@@ -4,21 +4,31 @@
 #include <string>
 #include <vector>
 
+//* What an attack does to the Spirit Gauge after it hits (Midori)
+enum class Gauge
+{
+  None, //* doesn't change it
+  Up,   //* raises it one level (none -> white -> yellow -> red)
+  Down  //* lowers it one level
+};
+
 class Attack
 {
 private:
   std::string _name;
   float _mv;
   float _buff;
+  Gauge _gauge;
 
 public:
-  // _buff es opcional
-  Attack(const std::string &name, float mv, float buff = 0.0f);
+  // gauge y _buff son opcionales
+  Attack(const std::string &name, float mv, Gauge gauge = Gauge::None, float buff = 0.0f);
 
   // Getters
   const std::string &getName() const;
   float getMv() const;
   float getBuff() const;
+  Gauge getGauge() const;
 };
 
 //* What kind of move a Skill is: engraving bonuses depend on it

@@ -35,6 +35,7 @@ namespace mhoMath
     double visage_core_phy_pct = 0.0;  //* visage core physical buff, physical only
     double visage_core_elem_pct = 0.0; //* visage core elemental buff, elemental only
     double move_bonus_pct = 0.0;       //* engraving bonus for this kind of move (Skill Boost / ultimate), dmg bucket
+    double gauge_stack_pct = 0.0;      //* Midori: +5% per Spirit Gauge level lost (max 3 stacks), dmg bucket
   };
 
   //* Hitzone values of the part being hit (100 = 1:1)
@@ -62,6 +63,7 @@ namespace mhoMath
           pct(b.core_passive_pct) +
           pct(b.buddy_dmg_pct) +
           pct(b.move_bonus_pct) +
+          pct(b.gauge_stack_pct) +
           apex_bonus(b.apx_lvl);
   }
 
@@ -110,15 +112,26 @@ namespace mhoMath
     return elem * crit_mult(mode, aff, crit_dmg_pct) * (ext_buffs(b) + pct(elem_pct) + pct(b.buddy_core_pct) + pct(b.visage_core_elem_pct)) * pct(hzv_elem);
   }
 
+  //* Spirit Gauge (Midori's weapon modifier): index = level (0 none, 1 white, 2 yellow, 3 red)
+  //* white 1.05 and red 1.20 tested in game, yellow 1.10 from GameWith's Long Sword guide
+  constexpr double SPIRIT_GAUGE_MULT[] = {1.00, 1.05, 1.10, 1.20};
+  constexpr int SPIRIT_GAUGE_MAX = 3;
+
+  constexpr double spirit_gauge_mult(int level)
+  {
+    return SPIRIT_GAUGE_MULT[std::clamp(level, 0, SPIRIT_GAUGE_MAX)];
+  }
+
   //* The motion value is split 50/50: physical and elemental each use MV / 2 (Game8 tested formula)
   constexpr double MV_SPLIT = 2.0;
 
-  //* (phys * MV/2) + (elem * MV/2), then * Elemental Specialization
+  //* (phys * MV/2) + (elem * MV/2), then * Elemental Specialization * Weapon Modifier
   //* elem_spec multiplies the whole hit (1.0 = no specialization, 1.35 = x1.35)
-  constexpr double skill_dmg(double phys, double elem, double mv, double elem_spec = 1.0)
+  //* weapon_mod multiplies the whole hit (e.g. Spirit Gauge: 1.05 white, 1.10 yellow, 1.20 red)
+  constexpr double skill_dmg(double phys, double elem, double mv, double elem_spec = 1.0, double weapon_mod = 1.0)
   {
     const double half_mv = pct(mv) / MV_SPLIT;
-    return (phys * half_mv + elem * half_mv) * elem_spec;
+    return (phys * half_mv + elem * half_mv) * elem_spec * weapon_mod;
   }
 }
 

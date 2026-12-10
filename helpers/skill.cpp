@@ -5,8 +5,8 @@
 // ---------- Attack ----------
 
 // Constructores
-Attack::Attack(const std::string &name, float mv, float buff)
-    : _name(name), _mv(mv), _buff(buff)
+Attack::Attack(const std::string &name, float mv, Gauge gauge, float buff)
+    : _name(name), _mv(mv), _buff(buff), _gauge(gauge)
 {
 }
 
@@ -14,6 +14,7 @@ Attack::Attack(const std::string &name, float mv, float buff)
 const std::string &Attack::getName() const { return _name; }
 float Attack::getMv() const { return _mv; }
 float Attack::getBuff() const { return _buff; }
+Gauge Attack::getGauge() const { return _gauge; }
 
 // ---------- Skill ----------
 
