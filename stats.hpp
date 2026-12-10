@@ -1,0 +1,40 @@
+#ifndef STATS_HPP
+#define STATS_HPP
+
+class Stats
+{
+private:
+  int _ad;
+  int _elem_ad;
+  float _aff;
+  float _elem_crit_percentage;
+  float _elem_percentage;
+  //! Outside Factors
+  int _food_dmg_percentage;
+  int _apx_level; //* Multiplier for 30% + apx_level * 0.1
+
+public:
+  // Constructors
+  Stats();
+  Stats(int ad, int elem_ad, float aff, float elem_crit_percentage, float elem_percentage);
+
+  // Getters
+  int getAd() const;
+  int getElemAd() const;
+  float getAff() const;
+  float getElemCrit() const;
+  float getElemPercentage() const;
+  int getFoodDmgPercentage() const;
+  int getApxLevel() const;
+
+  // Setters
+  void setAd(int ad);
+  void setElemAd(int elem_ad);
+  void setAff(float aff);
+  void setElemCrit(float elem_crit_percentage);
+  void setElemPercentage(float elem_percentage);
+  void setFoodDmgPercentage(int food_dmg_percentage);
+  void setApxLevel(int apx_level);
+};
+
+#endif
