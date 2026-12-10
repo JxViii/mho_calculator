@@ -11,7 +11,7 @@ private:
   float _elem_percentage;
   //! Outside Factors
   int _food_dmg_percentage;
-  int _apx_level; //* Multiplier for 30% + apx_level * 0.1
+  int _apx_level; //* Apex bonus: 30% + 0.1% * (apx_level - 1) (0 = none)
 
 public:
   // Constructors

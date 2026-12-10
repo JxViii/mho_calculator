@@ -16,8 +16,8 @@ namespace mhoMath
   // ---------- Constants ----------
 
   constexpr double CRIT_BONUS = 0.25;      //* base crit: +25%
-  constexpr double APEX_BASE = 0.30;       //* apex lvl 1: +30% dmg
-  constexpr double APEX_PER_LEVEL = 0.01;  //* +1% per extra apex level
+  constexpr double APEX_BASE = 0.30;       //* apex base: +30% dmg
+  constexpr double APEX_PER_LEVEL = 0.001; //* +0.1% per apex level after 1
   constexpr int DEFAULT_HZV_WEAPON = 100;  //* physical hitzone, 1:1 (no monster yet)
   constexpr int DEFAULT_HZV_ELEM = 100;    //* elemental hitzone, 1:1 (no monster yet)
 
@@ -42,7 +42,7 @@ namespace mhoMath
 
   constexpr double pct(double x) { return x / 100.0; }
 
-  //* Apex 0 = no apex bonus
+  //* Apex 0 = no apex bonus, otherwise 30% + 0.1% * (level - 1)
   constexpr double apex_bonus(int apx_lvl)
   {
     return apx_lvl > 0 ? APEX_BASE + APEX_PER_LEVEL * (apx_lvl - 1) : 0.0;
