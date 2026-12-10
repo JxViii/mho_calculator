@@ -18,16 +18,17 @@ float Attack::getBuff() const { return _buff; }
 // ---------- Skill ----------
 
 // Constructores
-Skill::Skill() : _name(), _skills() {}
+Skill::Skill() : _name(), _skills(), _type(SkillType::Basic) {}
 
-Skill::Skill(const std::string &name, const std::vector<Attack> &skills)
-    : _name(name), _skills(skills)
+Skill::Skill(const std::string &name, const std::vector<Attack> &skills, SkillType type)
+    : _name(name), _skills(skills), _type(type)
 {
 }
 
 // Getters
 const std::string &Skill::getName() const { return _name; }
 const std::vector<Attack> &Skill::getSkills() const { return _skills; }
+SkillType Skill::getType() const { return _type; }
 
 // Busca un ataque por nombre. Lanza std::out_of_range si no existe
 const Attack &Skill::attack(const std::string &name) const

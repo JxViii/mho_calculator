@@ -21,20 +21,31 @@ public:
   float getBuff() const;
 };
 
+//* What kind of move a Skill is: engraving bonuses depend on it
+//* (e.g. Skill Boost only boosts Skill, the ultimate engraving only boosts Ultimate)
+enum class SkillType
+{
+  Basic,   //* basic attacks, evades...
+  Skill,   //* Skill 1, 2, 3
+  Ultimate
+};
+
 class Skill
 {
 private:
   std::string _name;
   std::vector<Attack> _skills;
+  SkillType _type;
 
 public:
   // Constructores
   Skill();
-  Skill(const std::string &name, const std::vector<Attack> &skills);
+  Skill(const std::string &name, const std::vector<Attack> &skills, SkillType type = SkillType::Basic);
 
   // Getters
   const std::string &getName() const;
   const std::vector<Attack> &getSkills() const;
+  SkillType getType() const;
 
   // Busca un ataque por nombre. Lanza std::out_of_range si no existe
   const Attack &attack(const std::string &name) const;

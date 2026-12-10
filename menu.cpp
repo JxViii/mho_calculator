@@ -1,10 +1,13 @@
 #include "menu.hpp"
 
+#include "buddies/buddies.hpp"
 #include "characters/midori/midori.hpp"
-#include "damage.hpp"
-#include "skill.hpp"
-#include "stats.hpp"
+#include "helpers/damage.hpp"
+#include "helpers/skill.hpp"
+#include "helpers/stats.hpp"
+#include "visages/visage.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdlib>
 #include <iomanip>
@@ -18,7 +21,7 @@
 namespace
 {
   //! Stats has no physical crit damage yet -> only the base +25% applies
-  constexpr double PHYS_CRIT_DMG_PER = 0.0;
+  constexpr double PHYS_CRIT_DMG_PCT = 0.0;
 
   // ---------- Data ----------
 
@@ -26,12 +29,55 @@ namespace
   {
     std::string name;
     const std::vector<Skill> &(*skills)();
+    const std::vector<Visage> &(*visages)(); //* the only visages this character can choose and compare
     float (*corePassive)(const Stats &); //* dmg% bonus from the character's core passive
+    double elemental_specialization;     //* multiplier to the total damage of every attack (1.0 = none)
+    double skill_boost_pct;              //* dmg% for SkillType::Skill moves (Skill Boost engraving)
+    double ultimate_bonus_pct;           //* dmg% for SkillType::Ultimate moves (ultimate engraving)
+
+    //* Engraving dmg% that applies to this kind of move
+    double moveBonus(SkillType type) const
+    {
+      if (type == SkillType::Skill)
+        return skill_boost_pct;
+      if (type == SkillType::Ultimate)
+        return ultimate_bonus_pct;
+      return 0.0;
+    }
   };
 
   //! Add new characters here
   const std::vector<Character> CHARACTERS = {
-    {Midori::NAME, &Midori::skills, [](const Stats &s) { return Midori(s).getCorePassive(); }},
+    {Midori::NAME, &Midori::skills, &Midori::visages, [](const Stats &s) { return Midori(s).getCorePassive(); },
+     Midori::ELEMENTAL_SPECIALIZATION, Midori::SKILL_BOOST_PCT, Midori::ULTIMATE_BONUS_PCT},
+  };
+
+  //* Chosen buddy and tier (no buddy = every buff 0)
+  struct BuddyChoice
+  {
+    const Buddy *buddy = nullptr;
+    int tier = 1;
+
+    BuddyTier buffs() const { return buddy ? buddy->tier(tier) : BuddyTier{}; }
+  };
+
+  //* Used when no visage is chosen (every buff 0)
+  const Visage NO_VISAGE("None", 0);
+
+  //* One attack's damage as a normal hit, as a crit, and averaged by affinity
+  struct Damage
+  {
+    double normal = 0.0;
+    double crit = 0.0;
+    double avg = 0.0;
+
+    Damage &operator+=(const Damage &o)
+    {
+      normal += o.normal;
+      crit += o.crit;
+      avg += o.avg;
+      return *this;
+    }
   };
 
   struct Hit
@@ -39,7 +85,8 @@ namespace
     std::string skill;
     std::string attack;
     float mv;
-    double dmg;
+    SkillType type;
+    Damage dmg;
   };
 
   struct Combo
@@ -47,12 +94,14 @@ namespace
     std::string name;
     std::string character;
     Stats stats;
+    BuddyChoice buddy;
+    const Visage *visage;
     mhoMath::Hzv hzv;
     std::vector<Hit> hits;
 
-    double total() const
+    Damage total() const
     {
-      double sum = 0.0;
+      Damage sum;
       for (const Hit &h : hits)
         sum += h.dmg;
       return sum;
@@ -154,21 +203,65 @@ namespace
               << " | Apex " << s.getApxLevel() << "\n";
   }
 
+  void printBuddy(const BuddyChoice &b)
+  {
+    if (!b.buddy)
+    {
+      std::cout << "  Buddy: none\n";
+      return;
+    }
+    const BuddyTier t = b.buffs();
+    std::cout << "  Buddy: " << b.buddy->getName() << " (tier " << b.tier << ")"
+              << " | Dmg " << t.getDmgBuff() << "%"
+              << " | Aff " << t.getAffBuff() << "%"
+              << " | Elem dmg " << t.getElemDmgBuff() << "%"
+              << " | Elem crit dmg " << t.getElemCritBuff() << "%"
+              << " | Core " << t.getCorePassive() << "%\n";
+  }
+
+  void printVisage(const Visage &v)
+  {
+    if (&v == &NO_VISAGE)
+    {
+      std::cout << "  Visage: none\n";
+      return;
+    }
+    std::cout << "  Visage: " << v.getName() << " (cost " << v.getCost() << ")"
+              << " | Core elem " << v.getCoreElemBuff() << "%"
+              << " | Core phys " << v.getCorePhyBuff() << "%"
+              << " | Elem dmg " << v.getElemPctBuff() << "%"
+              << " | Phys dmg " << v.getPhyPctBuff() << "%"
+              << " | Aff " << v.getAffBuff() << "%\n";
+    if (!v.getComment().empty())
+      std::cout << "    Note: " << v.getComment() << "\n";
+  }
+
   void printHzv(const mhoMath::Hzv &h)
   {
     std::cout << "  HZV weapon " << h.weapon << " | HZV elem " << h.elem << "\n";
   }
 
-  void printHits(const std::vector<Hit> &hits, double total)
+  //* Normal | Crit | Average columns (11 wide each)
+  void printDamage(const Damage &d)
+  {
+    std::cout << std::right << std::setw(11) << d.normal << std::setw(11) << d.crit << std::setw(11) << d.avg;
+  }
+
+  void printDamageHeader()
+  {
+    std::cout << std::right << std::setw(11) << "Normal" << std::setw(11) << "Crit" << std::setw(11) << "Average";
+  }
+
+  void printHits(const std::vector<Hit> &hits, const Damage &total)
   {
     std::cout << std::fixed << std::setprecision(1);
     std::cout << "  " << std::left
               << std::setw(4) << "#"
               << std::setw(20) << "Skill"
               << std::setw(30) << "Attack"
-              << std::right << std::setw(8) << "MV %"
-              << std::setw(12) << "Damage" << "\n";
-    std::cout << "  " << std::string(74, '-') << "\n";
+              << std::right << std::setw(8) << "MV %";
+    printDamageHeader();
+    std::cout << "\n  " << std::string(95, '-') << "\n";
 
     for (std::size_t i = 0; i < hits.size(); ++i)
     {
@@ -177,27 +270,81 @@ namespace
                 << std::setw(4) << i + 1
                 << std::setw(20) << h.skill
                 << std::setw(30) << h.attack
-                << std::right << std::setw(8) << h.mv
-                << std::setw(12) << h.dmg << "\n";
+                << std::right << std::setw(8) << h.mv;
+      printDamage(h.dmg);
+      std::cout << "\n";
     }
 
-    std::cout << "  " << std::string(74, '-') << "\n";
-    std::cout << "  " << std::left << std::setw(62) << "TOTAL"
-              << std::right << std::setw(12) << total << "\n";
-    std::cout << std::defaultfloat << std::setprecision(6);
+    std::cout << "  " << std::string(95, '-') << "\n";
+    std::cout << "  " << std::left << std::setw(62) << "TOTAL";
+    printDamage(total);
+    std::cout << "\n" << std::defaultfloat << std::setprecision(6);
   }
 
   // ---------- Damage ----------
 
-  double attackDamage(const Stats &s, const mhoMath::Hzv &hzv, float core_passive, float mv)
+  //! Unconfirmed: we assume the buddy's aff, elem dmg and elem crit add straight to the character's
+  //! stats, so they also count for things like the core passive (e.g. Midori's aff -> dmg conversion)
+  Stats withBuddy(Stats s, const BuddyTier &b)
   {
-    const mhoMath::Buffs buffs{static_cast<double>(s.getFoodDmgPercentage()), s.getApxLevel(), core_passive};
+    s.setAff(s.getAff() + b.getAffBuff());
+    s.setElemPercentage(s.getElemPercentage() + b.getElemDmgBuff());
+    s.setElemCrit(s.getElemCrit() + b.getElemCritBuff());
+    return s;
+  }
 
-    const double phys = mhoMath::physical_atk(s.getAd(), s.getAff(), buffs, PHYS_CRIT_DMG_PER,
-                                              hzv.weapon);
-    const double elem = mhoMath::elemental_atk(s.getElemAd(), s.getAff(), s.getElemPercentage(), buffs,
-                                               s.getElemCrit(), hzv.elem);
-    return mhoMath::skill_dmg(phys, elem, mv);
+  //! Unconfirmed, same as buddies: the visage's aff and elem dmg add straight to the character's stats
+  Stats withVisage(Stats s, const Visage &v)
+  {
+    s.setAff(s.getAff() + v.getAffBuff());
+    s.setElemPercentage(s.getElemPercentage() + v.getElemPctBuff());
+    return s;
+  }
+
+  //* Everything needed to compute a hit, with the buddy and visage already applied
+  struct Calc
+  {
+    Stats stats; //* character stats + buddy + visage
+    BuddyTier buddy;
+    const Visage *visage;
+    mhoMath::Hzv hzv;
+    float core_passive;
+    double elemental_specialization;
+    const Character *character;
+  };
+
+  Calc makeCalc(const Character &character, const Stats &base_stats, const BuddyChoice &buddy,
+                const Visage &visage, const mhoMath::Hzv &hzv)
+  {
+    Calc c{withVisage(withBuddy(base_stats, buddy.buffs()), visage), buddy.buffs(), &visage, hzv, 0.0f,
+           character.elemental_specialization, &character};
+    c.core_passive = character.corePassive(c.stats); //* uses the stats with buddy + visage
+    return c;
+  }
+
+  Damage attackDamage(const Calc &c, float mv, SkillType type)
+  {
+    const Stats &s = c.stats;
+    mhoMath::Buffs buffs;
+    buffs.food_pct = s.getFoodDmgPercentage();
+    buffs.apx_lvl = s.getApxLevel();
+    buffs.core_passive_pct = c.core_passive;
+    buffs.buddy_dmg_pct = c.buddy.getDmgBuff();
+    buffs.buddy_core_pct = c.buddy.getCorePassive();
+    buffs.visage_phy_pct = c.visage->getPhyPctBuff();
+    buffs.visage_core_phy_pct = c.visage->getCorePhyBuff();
+    buffs.visage_core_elem_pct = c.visage->getCoreElemBuff();
+    buffs.move_bonus_pct = c.character->moveBonus(type);
+
+    auto hit = [&](mhoMath::CritMode mode) {
+      const double phys = mhoMath::physical_atk(s.getAd(), s.getAff(), buffs, PHYS_CRIT_DMG_PCT,
+                                                c.hzv.weapon, mode);
+      const double elem = mhoMath::elemental_atk(s.getElemAd(), s.getAff(), s.getElemPercentage(), buffs,
+                                                 s.getElemCrit(), c.hzv.elem, mode);
+      return mhoMath::skill_dmg(phys, elem, mv, c.elemental_specialization);
+    };
+
+    return {hit(mhoMath::CritMode::Normal), hit(mhoMath::CritMode::Crit), hit(mhoMath::CritMode::Average)};
   }
 
   // ---------- Steps ----------
@@ -240,6 +387,43 @@ namespace
     return s;
   }
 
+  //* Lets the user pick a buddy (or none) and its tier
+  BuddyChoice chooseBuddy()
+  {
+    title("Choose a buddy");
+    for (std::size_t i = 0; i < buddies::ALL.size(); ++i)
+      std::cout << "  " << i + 1 << ") " << buddies::ALL[i].getName() << "\n";
+    std::cout << "  N) No buddy\n";
+
+    const int opt = readOption(static_cast<int>(buddies::ALL.size()), "N");
+    if (opt < 0)
+      return {};
+
+    BuddyChoice b;
+    b.buddy = &buddies::ALL[opt - 1];
+    b.tier = readNumber<int>("Tier (1 to 3)", std::nullopt, 1, Buddy::TIERS);
+    return b;
+  }
+
+  //* Lets the user pick one of the character's visages (or none)
+  const Visage &chooseVisage(const Character &character)
+  {
+    const std::vector<Visage> &list = character.visages();
+    title(character.name + " - Choose a visage");
+    for (std::size_t i = 0; i < list.size(); ++i)
+    {
+      std::cout << "  " << i + 1 << ") " << list[i].getName() << " (cost " << list[i].getCost() << ")\n";
+      if (!list[i].getComment().empty())
+        std::cout << "       Note: " << list[i].getComment() << "\n";
+    }
+    std::cout << "  N) No visage\n";
+
+    const int opt = readOption(static_cast<int>(list.size()), "N");
+    if (opt < 0)
+      return NO_VISAGE;
+    return list[opt - 1];
+  }
+
   //* Asks both hitzone values. Enter keeps the value in [brackets] (100 = 1:1)
   mhoMath::Hzv fillHzv(const mhoMath::Hzv &current = {})
   {
@@ -254,11 +438,13 @@ namespace
 
   //* Lets the user pick attacks one by one. Returns nothing if cancelled
   //* Every attack of every skill is listed (grouped by skill) and picked by its number
-  std::optional<std::vector<Hit>> buildCombo(const Character &character, const Stats &stats,
+  std::optional<std::vector<Hit>> buildCombo(const Character &character, const Stats &base_stats,
+                                             const BuddyChoice &buddy, const Visage &visage,
                                              const mhoMath::Hzv &hzv)
   {
     const std::vector<Skill> &skills = character.skills();
-    const float core_passive = character.corePassive(stats);
+    const Calc calc = makeCalc(character, base_stats, buddy, visage, hzv);
+    const float core_passive = calc.core_passive;
 
     //* Flat list: option number -> (skill, attack)
     struct Option
@@ -275,16 +461,24 @@ namespace
 
     while (true)
     {
-      double total = 0.0;
+      Damage total;
       for (const Hit &h : hits)
         total += h.dmg;
 
       title(character.name + " - Build combo");
-      std::cout << "  Core passive: +" << core_passive << "% dmg\n";
+      printBuddy(buddy);
+      printVisage(visage);
+      std::cout << "  Core passive: +" << core_passive << "% dmg"
+                << " | Elemental specialization: x" << calc.elemental_specialization << "\n"
+                << "  Skill Boost: +" << character.skill_boost_pct << "% (skills)"
+                << " | Ultimate: +" << character.ultimate_bonus_pct << "% (ultimate)\n";
       printHzv(hzv);
 
       // Attacks grouped by skill, numbered across all skills
       std::cout << std::fixed << std::setprecision(1);
+      std::cout << "\n  " << std::string(43, ' ');
+      printDamageHeader();
+      std::cout << "\n";
       std::size_t n = 0;
       for (const Skill &skill : skills)
       {
@@ -293,9 +487,9 @@ namespace
         {
           ++n;
           std::cout << "  " << std::setw(3) << n << ") " << std::left << std::setw(30)
-                    << attack.getName() << std::right << std::setw(7) << attack.getMv() << "%"
-                    << std::setw(10) << attackDamage(stats, hzv, core_passive, attack.getMv())
-                    << " dmg\n";
+                    << attack.getName() << std::right << std::setw(7) << attack.getMv() << "%";
+          printDamage(attackDamage(calc, attack.getMv(), skill.getType()));
+          std::cout << "\n";
         }
       }
 
@@ -306,7 +500,8 @@ namespace
       {
         for (std::size_t i = 0; i < hits.size(); ++i)
           std::cout << (i ? " -> " : "") << hits[i].attack;
-        std::cout << "\n  Hits: " << hits.size() << " | Running total: " << total << "\n";
+        std::cout << "\n  Hits: " << hits.size() << " | Running total: normal " << total.normal
+                  << " | crit " << total.crit << " | average " << total.avg << "\n";
       }
       std::cout << std::defaultfloat << std::setprecision(6);
 
@@ -337,10 +532,11 @@ namespace
         return std::nullopt;
 
       const Option &o = options[opt - 1];
-      const double dmg = attackDamage(stats, hzv, core_passive, o.attack->getMv());
-      hits.push_back({o.skill->getName(), o.attack->getName(), o.attack->getMv(), dmg});
-      std::cout << "  + " << o.attack->getName() << ": " << std::fixed << std::setprecision(1)
-                << dmg << " dmg" << std::defaultfloat << std::setprecision(6) << "\n";
+      const Damage dmg = attackDamage(calc, o.attack->getMv(), o.skill->getType());
+      hits.push_back({o.skill->getName(), o.attack->getName(), o.attack->getMv(), o.skill->getType(), dmg});
+      std::cout << "  + " << o.attack->getName() << std::fixed << std::setprecision(1)
+                << ": normal " << dmg.normal << " | crit " << dmg.crit << " | average " << dmg.avg
+                << std::defaultfloat << std::setprecision(6) << "\n";
     }
   }
 
@@ -358,9 +554,60 @@ namespace
       const Combo &c = combos[i];
       std::cout << "\n  [" << i + 1 << "] " << c.name << " - " << c.character << "\n";
       printStats(c.stats);
+      printBuddy(c.buddy);
+      printVisage(*c.visage);
       printHzv(c.hzv);
       printHits(c.hits, c.total());
     }
+  }
+
+  //* Recomputes the same combo with no visage and with each of the character's visages, best first
+  void compareVisages(const Character &character, const Stats &stats, const BuddyChoice &buddy,
+                      const Visage &current, const mhoMath::Hzv &hzv, const std::vector<Hit> &hits)
+  {
+    struct Row
+    {
+      const Visage *visage;
+      double total;
+    };
+
+    std::vector<const Visage *> options = {&NO_VISAGE};
+    for (const Visage &v : character.visages())
+      options.push_back(&v);
+
+    std::vector<Row> rows;
+    double current_total = 0.0;
+    for (const Visage *v : options)
+    {
+      const Calc calc = makeCalc(character, stats, buddy, *v, hzv);
+      double total = 0.0;
+      for (const Hit &h : hits)
+        total += attackDamage(calc, h.mv, h.type).avg; //* compare by average damage
+      rows.push_back({v, total});
+      if (v == &current)
+        current_total = total;
+    }
+    std::sort(rows.begin(), rows.end(), [](const Row &a, const Row &b) { return a.total > b.total; });
+
+    title("Compare visages (last combo)");
+    std::cout << "  Same stats, buddy, hitzones and attacks. * = current visage\n\n";
+    std::cout << std::fixed << std::setprecision(1);
+    std::cout << "  " << std::left << std::setw(4) << "#" << std::setw(30) << "Visage"
+              << std::right << std::setw(8) << "Cost" << std::setw(12) << "Avg total"
+              << std::setw(12) << "vs current" << "\n";
+    std::cout << "  " << std::string(66, '-') << "\n";
+    for (std::size_t i = 0; i < rows.size(); ++i)
+    {
+      const Row &r = rows[i];
+      const double diff = current_total > 0 ? (r.total / current_total - 1) * 100 : 0.0;
+      std::ostringstream vs;
+      vs << std::fixed << std::setprecision(1) << std::showpos << diff << "%";
+      std::cout << "  " << std::left << std::setw(4) << i + 1
+                << std::setw(30) << (r.visage->getName() + (r.visage == &current ? " *" : ""))
+                << std::right << std::setw(8) << r.visage->getCost()
+                << std::setw(12) << r.total << std::setw(12) << vs.str() << "\n";
+    }
+    std::cout << std::defaultfloat << std::setprecision(6);
   }
 
   //* Character -> stats -> combos, until the user goes back to the main menu
@@ -371,18 +618,24 @@ namespace
       return;
 
     Stats stats = fillStats(character->name);
+    BuddyChoice buddy = chooseBuddy();
+    const Visage *visage = &chooseVisage(*character);
     mhoMath::Hzv hzv = fillHzv();
+    std::vector<Hit> last_hits; //* attacks of the last finished combo, for comparing visages
 
     while (true)
     {
-      std::optional<std::vector<Hit>> hits = buildCombo(*character, stats, hzv);
+      std::optional<std::vector<Hit>> hits = buildCombo(*character, stats, buddy, *visage, hzv);
 
       if (hits)
       {
-        Combo combo{"", character->name, stats, hzv, *hits};
+        Combo combo{"", character->name, stats, buddy, visage, hzv, *hits};
+        last_hits = *hits;
 
         title("Combo result");
         printStats(stats);
+        printBuddy(buddy);
+        printVisage(*visage);
         printHzv(hzv);
         printHits(combo.hits, combo.total());
 
@@ -397,18 +650,39 @@ namespace
         std::cout << "  Combo cancelled.\n";
 
       title("What next?");
-      std::cout << "  1) New combo with the same stats and hitzones\n"
-                << "  2) Change stats\n"
-                << "  3) Change hitzones\n"
-                << "  B) Back to main menu\n";
+      bool again = true;
+      while (again)
+      {
+        again = false;
+        title("What next?");
+        std::cout << "  1) New combo with the same setup\n"
+                  << "  2) Change stats\n"
+                  << "  3) Change buddy\n"
+                  << "  4) Change visage\n"
+                  << "  5) Change hitzones\n"
+                  << "  6) Compare visages on the last combo\n"
+                  << "  B) Back to main menu\n";
 
-      const int opt = readOption(3, "B");
-      if (opt == 2)
-        stats = fillStats(character->name, stats);
-      else if (opt == 3)
-        hzv = fillHzv(hzv);
-      else if (opt < 0)
-        return;
+        const int opt = readOption(6, "B");
+        if (opt == 2)
+          stats = fillStats(character->name, stats);
+        else if (opt == 3)
+          buddy = chooseBuddy();
+        else if (opt == 4)
+          visage = &chooseVisage(*character);
+        else if (opt == 5)
+          hzv = fillHzv(hzv);
+        else if (opt == 6)
+        {
+          if (last_hits.empty())
+            std::cout << "  No finished combo yet.\n";
+          else
+            compareVisages(*character, stats, buddy, *visage, hzv, last_hits);
+          again = true; //* back to this menu after comparing
+        }
+        else if (opt < 0)
+          return;
+      }
     }
   }
 }

@@ -1,5 +1,6 @@
 #include "midori.hpp"
 #include "midori_skills.hpp"
+#include "midori_visages.hpp"
 
 #include <algorithm>
 
@@ -20,6 +21,7 @@ float Midori::getCorePassive() const { return _core_passive; }
 
 // Character info
 const std::vector<Skill> &Midori::skills() { return midori::ALL; }
+const std::vector<Visage> &Midori::visages() { return midori::VISAGES; }
 
 void Midori::Core_Passive()
 {

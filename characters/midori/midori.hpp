@@ -1,8 +1,9 @@
 #ifndef MIDORI_HPP
 #define MIDORI_HPP
 
-#include "../../skill.hpp"
-#include "../../stats.hpp"
+#include "../../helpers/skill.hpp"
+#include "../../helpers/stats.hpp"
+#include "../../visages/visage.hpp"
 
 #include <vector>
 
@@ -25,7 +26,11 @@ class Midori
 
     // Character info (same for every Midori, used by the menu)
     static constexpr const char *NAME = "Midori";
+    static constexpr double ELEMENTAL_SPECIALIZATION = 1.35; //* x1.35 to the total damage of every attack
+    static constexpr double SKILL_BOOST_PCT = 1.8;   //* Skill Boost V: skills (not ultimate) +1.8% dmg (VI = 3.6, VII = 5.4)
+    static constexpr double ULTIMATE_BONUS_PCT = 150.0; //* Final Curtain VII: ultimate +150% dmg
     static const std::vector<Skill> &skills();
+    static const std::vector<Visage> &visages(); //* the only visages offered for Midori
 };
 
 #endif

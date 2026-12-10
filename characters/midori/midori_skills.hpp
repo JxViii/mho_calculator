@@ -1,7 +1,7 @@
 #ifndef MIDORI_SKILLS_HPP
 #define MIDORI_SKILLS_HPP
 
-#include "../../skill.hpp"
+#include "../../helpers/skill.hpp"
 
 #include <vector>
 
@@ -40,14 +40,14 @@ namespace midori
     Attack("Spirit Step Slash", 44.8f),
     // Charged Spirit Blade
     Attack("Charged Spirit Blade", 58.6f),
-  });
+  }, SkillType::Skill);
 
   //* Skill 2 | Adventure: Attack
   inline const Skill BLADE_OF_TRUTH("Blade of Truth", {
     Attack("Blade of Truth", 48.3f),
     Attack("Blade of Truth - Rupture I", 101.2f),
     Attack("Blade of Truth - Rupture II", 63.2f),
-  });
+  }, SkillType::Skill);
 
   //* Skill 3 | Adventure: Burst
   inline const Skill MOMENT_OF_INSIGHT("Moment of Insight", {
@@ -59,14 +59,14 @@ namespace midori
     // Moment of Insight III
     Attack("Moment of Insight III", 282.9f),
     Attack("Great Moment of Insight III", 354.2f),
-  });
+  }, SkillType::Skill);
 
   //* Ultimate
   inline const Skill FINAL_CURTAIN("Final Curtain", {
     Attack("Final Curtain", 296.1f),
     Attack("Final Curtain - Rupture I", 207.0f),
     Attack("Final Curtain - Rupture II", 46.0f),
-  });
+  }, SkillType::Ultimate);
 
   //* Ultimate Info
   constexpr int ULT_MAX_ENERGY = 110;
