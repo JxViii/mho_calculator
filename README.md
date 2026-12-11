@@ -105,9 +105,8 @@ elemental = Elemental Attack × Crit × (1 + Dmg% + Elemental% + Buddy core pass
 
 ## What we do **NOT** take into account yet
 
-- Visage passive buffs
 - Skills from armor - *We will do presets for the main options*
-- Physical crit damage (only the base +25% crit bonus applies)
+- Physical crit damage - *There isn't a single thing that improves it in game for now*
 - Monster hitzone data (you enter HZV by hand)
 - Constellations / Insights, which would make the project much more complex
 
