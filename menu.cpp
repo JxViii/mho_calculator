@@ -6,6 +6,7 @@
 #include "helpers/damage.hpp"
 #include "helpers/skill.hpp"
 #include "helpers/stats.hpp"
+#include "helpers/stats_file.hpp"
 #include "visages/visage.hpp"
 
 #include <algorithm>
@@ -412,6 +413,37 @@ namespace
     return s;
   }
 
+  //* Load stats from a file in stats/ or type them by hand
+  //* If there are no stat files, goes straight to typing them
+  Stats getStats(const std::string &character, const std::optional<Stats> &current = std::nullopt)
+  {
+    while (true)
+    {
+      const std::vector<std::string> files = statsFile::list();
+      if (files.empty())
+        return fillStats(character, current);
+
+      title(character + " - Stats");
+      std::cout << "  Load from " << statsFile::DIR << "/:\n";
+      for (std::size_t i = 0; i < files.size(); ++i)
+        std::cout << "  " << i + 1 << ") " << files[i].substr(statsFile::DIR.size() + 1) << "\n";
+      std::cout << "  M) Type them by hand\n";
+
+      const int opt = readOption(static_cast<int>(files.size()), "M");
+      if (opt < 0)
+        return fillStats(character, current);
+
+      std::string error;
+      if (std::optional<Stats> loaded = statsFile::load(files[opt - 1], error))
+      {
+        std::cout << "  Loaded " << files[opt - 1] << ":\n";
+        printStats(*loaded);
+        return *loaded;
+      }
+      std::cout << "  Couldn't load it: " << error << "\n";
+    }
+  }
+
   //* Lets the user pick a buddy (or none) and its tier
   BuddyChoice chooseBuddy()
   {
@@ -669,13 +701,14 @@ namespace
   }
 
   //* Character -> stats -> combos, until the user goes back to the main menu
-  void newLoadout(std::vector<Combo> &combos)
+  //* `preset`: stats loaded from the command line, used instead of asking
+  void newLoadout(std::vector<Combo> &combos, const std::optional<Stats> &preset)
   {
     const Character *character = chooseCharacter();
     if (!character)
       return;
 
-    Stats stats = fillStats(character->name);
+    Stats stats = preset ? *preset : getStats(character->name);
     BuddyChoice buddy = chooseBuddy();
     const Visage *visage = &chooseVisage(*character);
     mhoMath::Hzv hzv = fillHzv();
@@ -723,7 +756,7 @@ namespace
 
         const int opt = readOption(6, "B");
         if (opt == 2)
-          stats = fillStats(character->name, stats);
+          stats = getStats(character->name, stats);
         else if (opt == 3)
           buddy = chooseBuddy();
         else if (opt == 4)
@@ -747,9 +780,23 @@ namespace
 
 namespace menu
 {
-  void run()
+  int run(const std::string &stats_path)
   {
     std::vector<Combo> combos; // lives until the program closes
+
+    std::optional<Stats> preset;
+    if (!stats_path.empty())
+    {
+      std::string error;
+      preset = statsFile::load(stats_path, error);
+      if (!preset)
+      {
+        std::cerr << "Couldn't load " << stats_path << ": " << error << "\n";
+        return 1;
+      }
+      std::cout << "Using stats from " << stats_path << ":\n";
+      printStats(*preset);
+    }
 
     while (true)
     {
@@ -760,11 +807,11 @@ namespace menu
 
       const int opt = readOption(2, "Q");
       if (opt == 1)
-        newLoadout(combos);
+        newLoadout(combos, preset);
       else if (opt == 2)
         showCombos(combos);
       else
-        return;
+        return 0;
     }
   }
 }

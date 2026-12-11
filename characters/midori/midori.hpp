@@ -29,7 +29,7 @@ class Midori
     static constexpr double ELEMENTAL_SPECIALIZATION = 1.35; //* x1.35 to the total damage of every attack
     //* Skill Boost V gives skills +1.8% dmg (VI = 3.6, VII = 5.4), but like the ultimate engraving
     //* it's already included in the skills' motion values, so adding it again would count it twice
-    static constexpr double SKILL_BOOST_PCT = 0.0;
+    static constexpr double SKILL_BOOST_PCT = 1.8;
     //* Final Curtain VII gives +150% ultimate dmg, but it's already included in Final Curtain's motion values
     //* (the in-game skill description shows them after engravings), so adding it again would count it twice
     static constexpr double ULTIMATE_BONUS_PCT = 0.0;

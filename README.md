@@ -13,6 +13,7 @@ The calculator is a C++17 terminal program. You choose a character, enter your s
 ```bash
 make          # build ./mho
 make run      # build (if needed) and run
+make run STATS=stats/midori.txt   # same, using a stats file
 make clean    # delete build/ and the binary
 ```
 
@@ -21,13 +22,36 @@ You need `g++` with C++17 support. The Makefile picks up every `.cpp` in the pro
 ### Using the menu
 
 1. **Choose a character** (only Midori for now).
-2. **Enter your stats**: Physical Attack, Elemental Attack, Affinity, Elemental Crit Damage, Elemental %, Food buff % and Apex Traveler level. Press Enter to keep the value shown in `[brackets]`.
+2. **Load or enter your stats**: pick a stats file from `stats/` (see [Stats files](#stats-files)) or press `M` to type them by hand. The stats are Physical Attack, Elemental Attack, Affinity, Elemental Crit Damage, Elemental %, Food buff % and Apex Traveler level. When typing them, press Enter to keep the value shown in `[brackets]`.
 3. **Choose a buddy** and its tier (1 to 3), or `N` for no buddy.
 4. **Choose a visage**, or `N` for no visage. A loadout has one visage, and only the character's own visages are listed.
 5. **Enter hitzone values** (HZV) for the weapon and the element. `100` means 1:1.
 6. **Build a combo**: pick attacks by number. `U` undoes the last hit, `F` finishes and saves the combo, `C` cancels it. For Midori, `G` sets the Spirit Gauge level and drop stacks by hand (for example, to start a combo on red).
 7. Make another combo with the same setup, change the stats, buddy, visage or hitzones, start a new loadout, or list every combo saved in this session.
 8. **Compare visages**: reruns your last combo with each of the character's visages (and with none), keeping everything else the same. The results are sorted from most to least damage, with the % difference from your current visage.
+
+### Stats files
+
+To skip typing your stats every time, save them in a `.txt` file in the `stats/` folder. Every file there shows up in the menu when you start a loadout or choose "Change stats". One stat per line, `#` starts a comment, and any stat you leave out counts as 0:
+
+```
+attack = 1531
+elemental_attack = 1118
+affinity = 69.8         # %
+elemental_crit = 11.7   # elemental crit damage %
+elemental_pct = 51.6    # elemental damage %
+food_pct = 0            # food damage %
+apex_level = 6
+```
+
+To skip the stats screen completely, pass the file when you start the program. It's then used for every new loadout in that session; "Change stats" still lets you switch:
+
+```bash
+./mho stats/midori.txt
+make run STATS=stats/midori.txt   # same, through make
+```
+
+`stats/stats.txt` is a template with every stat explained, and `stats/midori.txt` has real stats. You can keep several files, for example one per build. Run `./mho` from the repo root so it finds the folder. If a file has a typo, the menu tells you the line and lets you pick again.
 
 ### Project layout
 
@@ -41,6 +65,8 @@ You need `g++` with C++17 support. The Makefile picks up every `.cpp` in the pro
 | `buddies/buddy.cpp` / `buddy.hpp` | `Buddy` (a name and 3 tiers) and `BuddyTier` (the buffs at one tier) |
 | `buddies/buddies.hpp` | Preloaded buddies with their buffs at each tier. **New buddies are added here** |
 | `characters/midori/` | Midori: her core passive (`midori.cpp`), her full moveset with motion values (`midori_skills.hpp`), the visages she can use (`midori_visages.hpp`) and how her mechanics work (`midori.md`). **New Midori visages are added there** |
+| `helpers/stats_file.cpp` / `stats_file.hpp` | Reads stats from the `.txt` files in `stats/` |
+| `stats/` | Your stats files |
 | `helpers/token.hpp` | Stat index constants (unused for now) |
 | `visages/visage.cpp` / `visage.hpp` | `Visage` class: name, cost and buffs |
 

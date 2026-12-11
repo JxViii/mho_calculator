@@ -27,7 +27,7 @@ $(BUILD)/%.o: %.cpp
 	$(CXX) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
 run: $(TARGET)
-	./$(TARGET)
+	./$(TARGET) $(STATS)
 
 clean:
 	rm -rf $(BUILD) $(TARGET)

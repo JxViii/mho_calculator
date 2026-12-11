@@ -29,8 +29,8 @@ namespace mhoMath
     double food_pct = 0.0;
     int apx_lvl = 0;
     double core_passive_pct = 0.0;
-    double buddy_dmg_pct = 0.0;  //* buddy dmg buff (external)
-    double buddy_core_pct = 0.0; //* buddy core passive, elemental only (like elem dmg%)
+    double buddy_dmg_pct = 0.0;        //* buddy dmg buff (external)
+    double buddy_core_pct = 0.0;       //* buddy core passive, elemental only (like elem dmg%)
     double visage_phy_pct = 0.0;       //* visage physical dmg%, physical only
     double visage_core_phy_pct = 0.0;  //* visage core physical buff, physical only
     double visage_core_elem_pct = 0.0; //* visage core elemental buff, elemental only
@@ -59,12 +59,12 @@ namespace mhoMath
   constexpr double ext_buffs(const Buffs &b)
   {
     return 1 +
-          pct(b.food_pct) +
-          pct(b.core_passive_pct) +
-          pct(b.buddy_dmg_pct) +
-          pct(b.move_bonus_pct) +
-          pct(b.gauge_stack_pct) +
-          apex_bonus(b.apx_lvl);
+           pct(b.food_pct) +
+           pct(b.core_passive_pct) +
+           pct(b.buddy_dmg_pct) +
+           pct(b.move_bonus_pct) +
+           pct(b.gauge_stack_pct) +
+           apex_bonus(b.apx_lvl);
   }
 
   //* Which hit to compute: no crit, a guaranteed crit, or the average weighted by affinity
@@ -99,14 +99,14 @@ namespace mhoMath
   // ---------- Damage ----------
 
   constexpr double physical_atk(int ad, double aff, const Buffs &b, double crit_dmg_pct, int hzv_weapon,
-                               CritMode mode = CritMode::Average)
+                                CritMode mode = CritMode::Average)
   {
     //* visage physical buffs only apply here
     return ad * crit_mult(mode, aff, crit_dmg_pct) * (ext_buffs(b) + pct(b.visage_phy_pct) + pct(b.visage_core_phy_pct)) * pct(hzv_weapon);
   }
 
   constexpr double elemental_atk(int elem, double aff, double elem_pct, const Buffs &b, double crit_dmg_pct, int hzv_elem,
-                                CritMode mode = CritMode::Average)
+                                 CritMode mode = CritMode::Average)
   {
     //* buddy core passive and visage core elemental buff are elemental buffs, so they only apply here
     return elem * crit_mult(mode, aff, crit_dmg_pct) * (ext_buffs(b) + pct(elem_pct) + pct(b.buddy_core_pct) + pct(b.visage_core_elem_pct)) * pct(hzv_elem);
@@ -130,8 +130,8 @@ namespace mhoMath
   //* weapon_mod multiplies the whole hit (e.g. Spirit Gauge: 1.05 white, 1.10 yellow, 1.20 red)
   constexpr double skill_dmg(double phys, double elem, double mv, double elem_spec = 1.0, double weapon_mod = 1.0)
   {
-    // const double half_mv = pct(mv) / MV_SPLIT;
-    return (phys + elem) * elem_spec * weapon_mod* pct(mv)*0.4;
+    const double half_mv = pct(mv) / MV_SPLIT;
+    return (phys + elem) * elem_spec * weapon_mod * pct(mv) * 0.4;
   }
 }
 
