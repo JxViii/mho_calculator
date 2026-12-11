@@ -40,7 +40,7 @@ You need `g++` with C++17 support. The Makefile picks up every `.cpp` in the pro
 | `helpers/skill.cpp` / `skill.hpp` | `Attack` (name + motion value) and `Skill` (a group of attacks) |
 | `buddies/buddy.cpp` / `buddy.hpp` | `Buddy` (a name and 3 tiers) and `BuddyTier` (the buffs at one tier) |
 | `buddies/buddies.hpp` | Preloaded buddies with their buffs at each tier. **New buddies are added here** |
-| `characters/midori/` | Midori: her core passive (`midori.cpp`), her full moveset with motion values (`midori_skills.hpp`) and the visages she can use (`midori_visages.hpp`). **New Midori visages are added there** |
+| `characters/midori/` | Midori: her core passive (`midori.cpp`), her full moveset with motion values (`midori_skills.hpp`), the visages she can use (`midori_visages.hpp`) and how her mechanics work (`midori.md`). **New Midori visages are added there** |
 | `helpers/token.hpp` | Stat index constants (unused for now) |
 | `visages/visage.cpp` / `visage.hpp` | `Visage` class: name, cost and buffs |
 
@@ -52,6 +52,7 @@ Each hit is calculated as:
 
 ```
 damage = (physical × MV%/2 + elemental × MV%/2) × Elemental Specialization × Spirit Gauge
+                                                  (character-specific, 1 if the character has none)
 
 physical  = Physical Attack  × Crit × (1 + Dmg% + Visage phys% + Visage core phys)                        × HZV weapon / 100
 elemental = Elemental Attack × Crit × (1 + Dmg% + Elemental% + Buddy core passive + Visage core elem) × HZV element / 100
@@ -62,7 +63,7 @@ elemental = Elemental Attack × Crit × (1 + Dmg% + Elemental% + Buddy core pass
 - **Every attack shows three numbers**: the **normal** hit (no crit), the **crit** (`× (1 + 0.25 + crit damage%)`), and the **average** over your affinity (`Crit = 1 + p × (0.25 + crit damage%)`, with `p = Affinity / 100` capped at 100%). Compare the normal and crit numbers with single hits in game; the average is what you deal on average. The visage comparison ranks by average.
   - The physical part only uses the base +25%, since physical crit damage isn't tracked yet.
   - The elemental part adds your Elemental Crit Damage.
-- **Dmg%** = Food buff + Core Passive + Apex Traveler bonus + Buddy damage buff + the engraving bonus for that kind of move (Skill Boost on skills, the ultimate bonus on the ultimate).
+- **Dmg%** = Food buff + Core Passive + Apex Traveler bonus + Buddy damage buff + character-specific bonuses (for Midori, her gauge drop stacks).
 - **Affinity, Elemental Crit Damage and Elemental %** already include the buddy's and visage's buffs (see below).
 
 ---
@@ -80,21 +81,11 @@ elemental = Elemental Attack × Crit × (1 + Dmg% + Elemental% + Buddy core pass
   - Level 0: no bonus
   - Level 1: **+30%** damage
   - Each level after that: **+0.1%**, so `Apex bonus = 30% + 0.1% × (level − 1)`. For example, level 51 gives +35%.
-- **Core Passive** (Midori):
-  - **+0.25% damage for every 1% Affinity**, capped at **+22.5%** (reached at 90% Affinity)
-  - **+0.025% damage for every point of Elemental Attack above 1000**
-- **Engraving bonuses by move type** (Midori), added to Dmg%:
-  - **Skill Boost V**: skills (Skill 1, 2 and 3) deal **+1.8%** damage. VI gives 3.6% and VII 5.4%: change `SKILL_BOOST_PCT` in `midori.hpp` when you engrave it.
-  - **Final Curtain VII**: the ultimate deals **+150%** damage.
-  - Basic attacks and evades get neither.
-  > ⚠️ We assume both bonuses go into the shared Dmg% bucket, following Game8's rule that flat "+X% damage" bonuses usually do. If they multiply separately, skills and especially the ultimate will come out higher in game.
-- **Elemental Specialization** (Midori): multiplies the total damage of every attack by **×1.35**, after everything else.
-- **Spirit Gauge** (Midori): multiplies the whole hit by the gauge level it lands with: none **×1.00**, white **×1.05**, yellow **×1.10**, red **×1.20**. White and red were tested in game; yellow comes from [GameWith's Long Sword guide](https://gamewith.ai/monster-hunter-outlanders/en/articles/long-sword-guide), which cites the in-game tutorial.
-  - Each attack can raise or lower the gauge one level. Mark it in `midori_skills.hpp` with `Gauge::Up` or `Gauge::Down` after the motion value, for example `Attack("Spirit Slash III", 131.1f, Gauge::Up)`. Attacks without it don't change the gauge.
-  - An attack's own damage uses the gauge it lands with; the change happens after it hits.
-  - A gauge-lowering attack on an empty gauge does nothing: the gauge stays empty and no drop stack is gained.
-  - **Gauge drop passive**: each time the gauge drops a level, Midori gets **+5% damage** (Dmg% bucket), up to **3 stacks**. Stacks last for the rest of the combo.
-  - Combos start with an empty gauge and no stacks.
+- **Character mechanics**. Each character has its own page with the full details. For Midori ([`characters/midori/midori.md`](characters/midori/midori.md)), for example:
+  - **Core passive**: Affinity and Elemental Attack above 1000 turn into extra damage, capped at +22.5% from Affinity.
+  - **Elemental Specialization**: ×1.35 to the total damage of every hit.
+  - **Spirit Gauge**: each attack can raise or lower the gauge (none ×1.00, white ×1.05, yellow ×1.10, red ×1.20). The combo builder tracks it hit by hit, including her +5% damage stacks each time it drops.
+  - **Engravings**: Skill Boost and Final Curtain bonuses are already inside the in-game motion values, so they aren't counted twice. We found this by checking the ultimate against in-game damage.
 - **Hitzone values** (weapon and element), set by hand for now -  Some standard values are: (https://thehunterpedia.com/monster-hunter-outlanders/monsters)
   - Non-Radiants weak to element: 80 / 95
   - Radiants weak to element 80 / 500
@@ -103,12 +94,12 @@ elemental = Elemental Attack × Crit × (1 + Dmg% + Elemental% + Buddy core pass
   - **Damage buff**: added to Dmg% as an external buff.
   - **Core passive**: an elemental buff, so it only boosts the elemental part (added next to Elemental %).
   - **Affinity, Elemental Damage % and Elemental Crit Damage**: added straight to the character's stats.
-    > ⚠️ **Not confirmed.** We assume these count as the character's own stats. That means they also feed into stat-based effects such as the character's core passive. For example, a buddy's Affinity also raises Midori's Affinity → damage conversion. If the game applies them separately, these results will be slightly too high.
+    > **Not confirmed.** We assume these count as the character's own stats. That means they also feed into stat-based effects such as the character's core passive. For example, a buddy's Affinity also raises Midori's Affinity → damage conversion. If the game applies them separately, these results will be slightly too high.
 - **Visage buffs** (one visage per loadout):
   - **Core elemental buff**: only boosts the elemental part (added next to Elemental %).
   - **Core physical buff** and **Physical damage %**: only boost the physical part.
   - **Affinity and Elemental Damage %**: added straight to the character's stats.
-    > ⚠️ **Not confirmed**, same as buddies. We assume these count as the character's own stats, so they also feed into stat-based effects such as Midori's Affinity → damage conversion.
+    > **Not confirmed**, same as buddies. We assume these count as the character's own stats, so they also feed into stat-based effects such as Midori's Affinity → damage conversion.
   - **Cost** doesn't change damage. It's only shown so you can compare visages.
 
 
