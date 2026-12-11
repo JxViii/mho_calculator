@@ -34,5 +34,6 @@ void Mc_bow::Core_Passive(){
     double aff_bonus = std::clamp(aff * 0.25, 0.0, 22.5);
     double elem_bonus = (elem_ad > 1000) ? (elem_ad - 1000) * 0.025 : 0.0;
 
-    _core_passive = static_cast<float>(aff_bonus + elem_bonus);
+    _core_passive = 0.0f;
+    // _core_passive = static_cast<float>(aff_bonus + elem_bonus);
 }

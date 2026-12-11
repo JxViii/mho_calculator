@@ -27,7 +27,8 @@ class Mc_bow
 
     // Character info (same for every Mc_bow, used by the menu)
     static constexpr const char *NAME = "Mc_bow";
-    static constexpr double ELEMENTAL_SPECIALIZATION = 1.35*0.95; //* x1.35 to the total damage (but MC is reduced by 5%)
+    // static constexpr double ELEMENTAL_SPECIALIZATION = 1.35*0.95; //* x1.35 to the total damage (but MC is reduced by 5%)
+    static constexpr double ELEMENTAL_SPECIALIZATION = 1; //* x1.35 to the total damage (but MC is reduced by 5%)
     static constexpr double SKILL_BOOST_PCT = 0.0;   //* 
     static constexpr double ULTIMATE_BONUS_PCT = 0.0; //*
     static constexpr bool USES_SPIRIT_GAUGE = false;      //* white x1.05, yellow x1.10, red x1.20
