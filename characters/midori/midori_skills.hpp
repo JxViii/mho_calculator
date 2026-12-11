@@ -76,7 +76,7 @@ namespace midori
   //* Ultimate Info
   constexpr int ULT_MAX_ENERGY = 110;
   constexpr int ULT_INITIAL_ENERGY = 30;
-  constexpr int ULT_COOLDOWN_S = 33;
+  constexpr int ULT_COOLDOWN_S = 33*0.9; // Proof of mastery: Seasonal Master I reduce el cd en 10%
 
   //* All skills, to iterate over them
   inline const std::vector<Skill> ALL = {
