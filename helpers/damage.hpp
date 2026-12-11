@@ -130,8 +130,8 @@ namespace mhoMath
   //* weapon_mod multiplies the whole hit (e.g. Spirit Gauge: 1.05 white, 1.10 yellow, 1.20 red)
   constexpr double skill_dmg(double phys, double elem, double mv, double elem_spec = 1.0, double weapon_mod = 1.0)
   {
-    const double half_mv = pct(mv) / MV_SPLIT;
-    return (phys * half_mv + elem * half_mv) * elem_spec * weapon_mod;
+    // const double half_mv = pct(mv) / MV_SPLIT;
+    return (phys + elem) * elem_spec * weapon_mod* pct(mv)*0.4;
   }
 }
 
