@@ -47,7 +47,8 @@ namespace midori
 
   //* Skill 2 | Adventure: Attack
   inline const Skill BLADE_OF_TRUTH("Blade of Truth", {
-    Attack("Blade of Truth", 48.3f, Gauge::Up),
+    Attack("Blade of Truth - First hit", 48.3f, Gauge::Up),
+    Attack("Blade of Truth - Second hit", 48.3f),
     Attack("Blade of Truth - Rupture I", 101.2f),
     Attack("Blade of Truth - Rupture II", 63.2f),
   }, SkillType::Skill);

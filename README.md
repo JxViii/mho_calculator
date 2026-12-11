@@ -84,8 +84,6 @@ physical  = Physical Attack  × Crit × (1 + Dmg% + Visage phys% + Visage core p
 elemental = Elemental Attack × Crit × (1 + Dmg% + Elemental% + Buddy core passive + Visage core elem) × HZV element / 100
 ```
 
-- **Motion value is split 50/50**: the physical and elemental parts each use half of the attack's MV, as found by [Game8's testing](https://x.com/Game8_Reviews/status/2125145987513815361).
-
 - **Every attack shows three numbers**: the **normal** hit (no crit), the **crit** (`× (1 + 0.25 + crit damage%)`), and the **average** over your affinity (`Crit = 1 + p × (0.25 + crit damage%)`, with `p = Affinity / 100` capped at 100%). Compare the normal and crit numbers with single hits in game; the average is what you deal on average. The visage comparison ranks by average.
   - The physical part only uses the base +25%, since physical crit damage isn't tracked yet.
   - The elemental part adds your Elemental Crit Damage.

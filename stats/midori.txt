@@ -2,9 +2,9 @@
 # One stat per line: name = value. Lines starting with # are comments.
 # Stats you leave out count as 0.
 
-attack = 1437
-elemental_attack = 1068
-affinity = 46         # %
+attack = 1326
+elemental_attack = 0
+affinity = 15.0         # %
 elemental_crit = 0   # elemental crit damage %
 elemental_pct = 0    # elemental damage %
 food_pct = 0            # food damage %
