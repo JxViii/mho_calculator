@@ -2,6 +2,7 @@
 
 #include "buddies/buddies.hpp"
 #include "characters/midori/midori.hpp"
+#include "characters/mc_bow/mc_bow.hpp"
 #include "helpers/damage.hpp"
 #include "helpers/skill.hpp"
 #include "helpers/stats.hpp"
@@ -54,6 +55,9 @@ namespace
     {Midori::NAME, &Midori::skills, &Midori::visages, [](const Stats &s) { return Midori(s).getCorePassive(); },
      Midori::ELEMENTAL_SPECIALIZATION, Midori::SKILL_BOOST_PCT, Midori::ULTIMATE_BONUS_PCT,
      Midori::USES_SPIRIT_GAUGE, Midori::GAUGE_DROP_BONUS_PCT, Midori::GAUGE_DROP_MAX_STACKS},
+    {Mc_bow::NAME, &Mc_bow::skills, &Mc_bow::visages, [](const Stats &s) { return Mc_bow(s).getCorePassive(); },
+     Mc_bow::ELEMENTAL_SPECIALIZATION, Mc_bow::SKILL_BOOST_PCT, Mc_bow::ULTIMATE_BONUS_PCT,
+     Mc_bow::USES_SPIRIT_GAUGE, 0.0, 0},
   };
 
   //* Chosen buddy and tier (no buddy = every buff 0)
