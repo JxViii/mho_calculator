@@ -1,4 +1,4 @@
-# Midori stats (the ones used for the training dummy tests)
+# Stats (the ones used for the training dummy tests)
 # One stat per line: name = value. Lines starting with # are comments.
 # Stats you leave out count as 0.
 
