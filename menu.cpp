@@ -3,6 +3,7 @@
 #include "buddies/buddies.hpp"
 #include "characters/midori/midori.hpp"
 #include "characters/mc_bow/mc_bow.hpp"
+#include "characters/mc_ls/mc_ls.hpp"
 #include "helpers/damage.hpp"
 #include "helpers/skill.hpp"
 #include "helpers/stats.hpp"
@@ -37,8 +38,10 @@ namespace
     double skill_boost_pct;              //* dmg% for SkillType::Skill moves (Skill Boost engraving)
     double ultimate_bonus_pct;           //* dmg% for SkillType::Ultimate moves (ultimate engraving)
     bool uses_spirit_gauge;              //* weapon modifier from the Spirit Gauge level
-    double gauge_drop_bonus_pct;         //* dmg% per stack, gained each time the gauge drops a level
-    int gauge_drop_max_stacks;
+    double gauge_drop_bonus_pct;         //* Midori only: global multiplier % per stack, gained each time the gauge drops
+    int gauge_drop_max_stacks;           //* Midori only (0 = the character doesn't have it)
+
+    bool hasGaugeDrop() const { return gauge_drop_max_stacks > 0; }
 
     //* Engraving dmg% that applies to this kind of move
     double moveBonus(SkillType type) const
@@ -59,6 +62,9 @@ namespace
     {Mc_bow::NAME, &Mc_bow::skills, &Mc_bow::visages, [](const Stats &s) { return Mc_bow(s).getCorePassive(); },
      Mc_bow::ELEMENTAL_SPECIALIZATION, Mc_bow::SKILL_BOOST_PCT, Mc_bow::ULTIMATE_BONUS_PCT,
      Mc_bow::USES_SPIRIT_GAUGE, 0.0, 0},
+    {Mc_ls::NAME, &Mc_ls::skills, &Mc_ls::visages, [](const Stats &s) { return Mc_ls(s).getCorePassive(); },
+     Mc_ls::ELEMENTAL_SPECIALIZATION, Mc_ls::SKILL_BOOST_PCT, Mc_ls::ULTIMATE_BONUS_PCT,
+     Mc_ls::USES_SPIRIT_GAUGE, 0.0, 0},
   };
 
   //* Chosen buddy and tier (no buddy = every buff 0)
@@ -281,10 +287,10 @@ namespace
     std::cout << "  " << std::left
               << std::setw(4) << "#"
               << std::setw(20) << "Skill"
-              << std::setw(30) << "Attack"
+              << std::setw(36) << "Attack"
               << std::right << std::setw(8) << "MV %";
     printDamageHeader();
-    std::cout << "\n  " << std::string(95, '-') << "\n";
+    std::cout << "\n  " << std::string(101, '-') << "\n";
 
     for (std::size_t i = 0; i < hits.size(); ++i)
     {
@@ -292,13 +298,13 @@ namespace
       std::cout << "  " << std::left
                 << std::setw(4) << i + 1
                 << std::setw(20) << h.skill
-                << std::setw(30) << h.attack
+                << std::setw(36) << h.attack
                 << std::right << std::setw(8) << h.mv;
       printDamage(h.dmg);
       std::cout << "\n";
     }
 
-    std::cout << "  " << std::string(95, '-') << "\n";
+    std::cout << "  " << std::string(101, '-') << "\n";
     std::cout << "  " << std::left << std::setw(62) << "TOTAL";
     printDamage(total);
     std::cout << "\n" << std::defaultfloat << std::setprecision(6);
@@ -361,13 +367,14 @@ namespace
     if (c.character->uses_spirit_gauge)
       buffs.gauge_stack_pct = c.character->gauge_drop_bonus_pct * g.stacks;
     const double weapon_mod = c.character->uses_spirit_gauge ? mhoMath::spirit_gauge_mult(g.level) : 1.0;
+    const double global_mult = mhoMath::gauge_drop_mult(buffs.gauge_stack_pct);
 
     auto hit = [&](mhoMath::CritMode mode) {
       const double phys = mhoMath::physical_atk(s.getAd(), s.getAff(), buffs, PHYS_CRIT_DMG_PCT,
                                                 c.hzv.weapon, mode);
       const double elem = mhoMath::elemental_atk(s.getElemAd(), s.getAff(), s.getElemPercentage(), buffs,
                                                  s.getElemCrit(), c.hzv.elem, mode);
-      return mhoMath::skill_dmg(phys, elem, mv, c.elemental_specialization, weapon_mod);
+      return mhoMath::skill_dmg(phys, elem, mv, c.elemental_specialization, weapon_mod, global_mult);
     };
 
     return {hit(mhoMath::CritMode::Normal), hit(mhoMath::CritMode::Crit), hit(mhoMath::CritMode::Average)};
@@ -545,13 +552,20 @@ namespace
                 << " | Ultimate: +" << character.ultimate_bonus_pct << "% (ultimate)\n";
       printHzv(hzv);
       if (character.uses_spirit_gauge)
-        std::cout << "  Spirit Gauge: " << gaugeName(gauge.level) << " (x" << mhoMath::spirit_gauge_mult(gauge.level)
-                  << ") | Gauge drop stacks: " << gauge.stacks << "/" << character.gauge_drop_max_stacks
-                  << " (+" << character.gauge_drop_bonus_pct * gauge.stacks << "% dmg)\n";
+      {
+        std::cout << "  Spirit Gauge: " << gaugeName(gauge.level) << " (x" << mhoMath::spirit_gauge_mult(gauge.level) << ")";
+        if (character.hasGaugeDrop())
+        {
+          const double stack_pct = character.gauge_drop_bonus_pct * gauge.stacks;
+          std::cout << " | Gauge drop stacks: " << gauge.stacks << "/" << character.gauge_drop_max_stacks
+                    << " (x" << mhoMath::gauge_drop_mult(stack_pct) << " global)";
+        }
+        std::cout << "\n";
+      }
 
       // Attacks grouped by skill, numbered across all skills
       std::cout << std::fixed << std::setprecision(1);
-      std::cout << "\n  " << std::string(43, ' ');
+      std::cout << "\n  " << std::string(49, ' ');
       printDamageHeader();
       std::cout << "\n";
       std::size_t n = 0;
@@ -561,7 +575,7 @@ namespace
         for (const Attack &attack : skill.getSkills())
         {
           ++n;
-          std::cout << "  " << std::setw(3) << n << ") " << std::left << std::setw(30)
+          std::cout << "  " << std::setw(3) << n << ") " << std::left << std::setw(36)
                     << attack.getName() << std::right << std::setw(7) << attack.getMv() << "%";
           printDamage(attackDamage(calc, attack.getMv(), skill.getType(), gauge));
           if (attack.getGauge() != Gauge::None)
@@ -592,7 +606,8 @@ namespace
       {
         gauge.level = readNumber<int>("Spirit Gauge level (0 none, 1 white, 2 yellow, 3 red)", gauge.level, 0,
                                       mhoMath::SPIRIT_GAUGE_MAX);
-        gauge.stacks = readNumber<int>("Gauge drop stacks", gauge.stacks, 0, character.gauge_drop_max_stacks);
+        if (character.hasGaugeDrop())
+          gauge.stacks = readNumber<int>("Gauge drop stacks", gauge.stacks, 0, character.gauge_drop_max_stacks);
         continue;
       }
 

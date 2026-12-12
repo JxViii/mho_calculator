@@ -21,7 +21,7 @@ namespace mc_bow
     Attack("Charged Shot II", 20.0f),
     Attack("Charged Shot III", 36.0f),
     Attack("Charged Shot IV", 42.0f),
-  });
+  }, SkillType::Skill); //* basic attacks count as skills for Skill Boost
 
   //* Evade | Adventure: React
   inline const Skill EVADE("Evade", {

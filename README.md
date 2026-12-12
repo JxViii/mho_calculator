@@ -21,12 +21,12 @@ You need `g++` with C++17 support. The Makefile picks up every `.cpp` in the pro
 
 ### Using the menu
 
-1. **Choose a character** (only Midori for now).
+1. **Choose a character**: Midori, Mc_bow or MC LS.
 2. **Load or enter your stats**: pick a stats file from `stats/` (see [Stats files](#stats-files)) or press `M` to type them by hand. The stats are Physical Attack, Elemental Attack, Affinity, Elemental Crit Damage, Elemental %, Food buff % and Apex Traveler level. When typing them, press Enter to keep the value shown in `[brackets]`.
 3. **Choose a buddy** and its tier (1 to 3), or `N` for no buddy.
 4. **Choose a visage**, or `N` for no visage. A loadout has one visage, and only the character's own visages are listed.
 5. **Enter hitzone values** (HZV) for the weapon and the element. `100` means 1:1.
-6. **Build a combo**: pick attacks by number. `U` undoes the last hit, `F` finishes and saves the combo, `C` cancels it. For Midori, `G` sets the Spirit Gauge level and drop stacks by hand (for example, to start a combo on red).
+6. **Build a combo**: pick attacks by number. `U` undoes the last hit, `F` finishes and saves the combo, `C` cancels it. For characters with the Spirit Gauge, `G` sets its level by hand (and Midori's drop stacks) (for example, to start a combo on red).
 7. Make another combo with the same setup, change the stats, buddy, visage or hitzones, start a new loadout, or list every combo saved in this session.
 8. **Compare visages**: reruns your last combo with each of the character's visages (and with none), keeping everything else the same. The results are sorted from most to least damage, with the % difference from your current visage.
 
@@ -65,6 +65,7 @@ make run STATS=stats/midori.txt   # same, through make
 | `buddies/buddy.cpp` / `buddy.hpp` | `Buddy` (a name and 3 tiers) and `BuddyTier` (the buffs at one tier) |
 | `buddies/buddies.hpp` | Preloaded buddies with their buffs at each tier. **New buddies are added here** |
 | `characters/midori/` | Midori: her core passive (`midori.cpp`), her full moveset with motion values (`midori_skills.hpp`), the visages she can use (`midori_visages.hpp`) and how her mechanics work (`midori.md`). **New Midori visages are added there** |
+| `characters/mc_ls/` | MC LS (Fated Adventurer, Long Sword): same structure as Midori, with `mc_ls.md` explaining his mechanics |
 | `helpers/stats_file.cpp` / `stats_file.hpp` | Reads stats from the `.txt` files in `stats/` |
 | `stats/` | Your stats files |
 | `helpers/token.hpp` | Stat index constants (unused for now) |
@@ -77,17 +78,19 @@ make run STATS=stats/midori.txt   # same, through make
 Each hit is calculated as:
 
 ```
-damage = (physical × MV%/2 + elemental × MV%/2) × Elemental Specialization × Spirit Gauge
-                                                  (character-specific, 1 if the character has none)
+damage = (physical + elemental) × MV% × 0.4 × Elemental Specialization × Spirit Gauge
+                                                (character-specific, 1 if the character has none)
 
 physical  = Physical Attack  × Crit × (1 + Dmg% + Visage phys% + Visage core phys)                        × HZV weapon / 100
 elemental = Elemental Attack × Crit × (1 + Dmg% + Elemental% + Buddy core passive + Visage core elem) × HZV element / 100
 ```
 
+- **× 0.4**: the physical and elemental parts are added together and multiplied by the motion value and a flat **0.4**. This replaced the MV ÷ 2 split from [Game8's testing](https://x.com/Game8_Reviews/status/2125145987513815361) (which would be × 0.5), because 0.4 matches in-game damage better.
+- **Elemental Specialization and Spirit Gauge** each multiply the whole hit separately. Characters can add their own multipliers on top: see their page (for example, Midori's gauge drop passive).
 - **Every attack shows three numbers**: the **normal** hit (no crit), the **crit** (`× (1 + 0.25 + crit damage%)`), and the **average** over your affinity (`Crit = 1 + p × (0.25 + crit damage%)`, with `p = Affinity / 100` capped at 100%). Compare the normal and crit numbers with single hits in game; the average is what you deal on average. The visage comparison ranks by average.
   - The physical part only uses the base +25%, since physical crit damage isn't tracked yet.
   - The elemental part adds your Elemental Crit Damage.
-- **Dmg%** = Food buff + Core Passive + Apex Traveler bonus + Buddy damage buff + character-specific bonuses (for Midori, her gauge drop stacks).
+- **Dmg%** = Food buff + Core Passive + Apex Traveler bonus + Buddy damage buff + Skill Boost (on skills and basic attacks)
 - **Affinity, Elemental Crit Damage and Elemental %** already include the buddy's and visage's buffs (see below).
 
 ---
@@ -103,13 +106,13 @@ elemental = Elemental Attack × Crit × (1 + Dmg% + Elemental% + Buddy core pass
 - **Food buffs**
 - **Apex Traveler levels**, which scale as follows:
   - Level 0: no bonus
-  - Level 1: **+30%** damage
-  - Each level after that: **+0.1%**, so `Apex bonus = 30% + 0.1% × (level − 1)`. For example, level 51 gives +35%.
+  - Level 1: **+20%** damage
+  - Each level after that: **+0.1%**, so `Apex bonus = 20% + 0.1% × (level − 1)`. For example, level 7 gives +20.6%.
 - **Character mechanics**. Each character has its own page with the full details. For Midori ([`characters/midori/midori.md`](characters/midori/midori.md)), for example:
   - **Core passive**: Affinity and Elemental Attack above 1000 turn into extra damage, capped at +22.5% from Affinity.
   - **Elemental Specialization**: ×1.35 to the total damage of every hit.
-  - **Spirit Gauge**: each attack can raise or lower the gauge (none ×1.00, white ×1.05, yellow ×1.10, red ×1.20). The combo builder tracks it hit by hit, including her +5% damage stacks each time it drops.
-  - **Engravings**: Skill Boost and Final Curtain bonuses are already inside the in-game motion values, so they aren't counted twice. We found this by checking the ultimate against in-game damage.
+  - **Spirit Gauge**: each attack can raise or lower the gauge (none ×1.00, white ×1.05, yellow ×1.10, red ×1.20). The combo builder tracks it hit by hit, including her exclusive gauge drop passive (+5% per drop, a separate multiplier on the whole hit).
+  - **Engravings**: Skill Boost applies to skills and basic attacks (tagged `SkillType::Skill`), not evades or the ultimate. The Final Curtain bonus is already inside the in-game motion values, so it isn't counted twice. We found this by checking the ultimate against in-game damage.
 - **Hitzone values** (weapon and element), set by hand for now -  Some standard values are: (https://thehunterpedia.com/monster-hunter-outlanders/monsters)
   - Non-Radiants weak to element: 80 / 95
   - Radiants weak to element 80 / 500

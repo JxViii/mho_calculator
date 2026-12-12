@@ -22,7 +22,7 @@ namespace midori
     Attack("Chain Slash V", 51.7f),
     // Sidestep Slash
     Attack("Sidestep Slash", 24.1f),
-  });
+  }, SkillType::Skill); //* basic attacks count as skills for Skill Boost
 
   //* Evade | Adventure: React
   inline const Skill EVADE("Evade", {
@@ -47,8 +47,8 @@ namespace midori
 
   //* Skill 2 | Adventure: Attack
   inline const Skill BLADE_OF_TRUTH("Blade of Truth", {
-    Attack("Blade of Truth - First hit", 48.3f, Gauge::Up),
-    Attack("Blade of Truth - Second hit", 48.3f),
+    Attack("Blade of Truth - First hit", 24.15f, Gauge::Up),
+    Attack("Blade of Truth - Second hit", 24.15f),
     Attack("Blade of Truth - Rupture I", 101.2f),
     Attack("Blade of Truth - Rupture II", 63.2f),
   }, SkillType::Skill);
@@ -56,15 +56,15 @@ namespace midori
   //* Skill 3 | Adventure: Burst
   inline const Skill MOMENT_OF_INSIGHT("Moment of Insight", {
     // Moment of Insight I
+    Attack("Mandatory Gauge Level Down!", 0.0f, Gauge::Down), //* The windup already spends a level: pick this first, unless you parry with Moment of Insight I (see midori.md)
     Attack("Moment of Insight I", 88.5f, Gauge::Down),
     // Moment of Insight II
     Attack("Moment of Insight II", 141.4f, Gauge::Down),
     Attack("Great Moment of Insight II", 177.1f, Gauge::Down),
     // Moment of Insight III
     Attack("Moment of Insight III", 282.9f, Gauge::Down),
-    Attack("Great Moment of Insight III", 354.2f, Gauge::Down),
-    // Parry Burst: no damage, only raises the Spirit Gauge
-    Attack("Parry Burst", 0.0f, Gauge::Up),
+    Attack("Great Moment of Insight III - I", 101.42f, Gauge::Down),
+    Attack("Great Moment of Insight III - II", 252.78f),
   }, SkillType::Skill);
 
   //* Ultimate
