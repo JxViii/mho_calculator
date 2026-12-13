@@ -38,10 +38,6 @@ Added to the Dmg% bucket:
 
 Buddy and visage Affinity / Elemental buffs count toward it (not confirmed, see the README).
 
-### Hidden +2.23% damage
-
-Midori also gets an extra **+2.23% damage in the Dmg% bucket** that we haven't traced to any trait or engraving yet (`HIDDEN_DMG_PCT` in `midori.hpp`). The calculator adds it to the core passive, so the menu shows her core passive 2.23% higher than the formula above gives. MC doesn't have it: his damage matches without it.
-
 ---
 
 ## Elemental Specialization
@@ -107,7 +103,7 @@ Her main combo, starting on red, with the gauge level and active drop stacks eac
 | Great Moment of Insight III - I | none | 2 | ×1.10 |
 | Great Moment of Insight III - II | none | 3 | ×1.15 |
 
-**Great Moment of Insight III** is one attack in game (354.2% = 308 × 1.15), but it lands as two hits, and the second hit already has the stack the first one activated. The calculator splits it as **91 × 1.15 = 104.65%** and **217 × 1.15 = 249.55%** (91 + 217 = 308). This split was found from in-game damage (1792 and 4468 in this combo) taking the different stacks into account. An earlier split (101.42 / 252.78) assumed both hits had the same multiplier, which made the first hit too low and the second too high.
+**Great Moment of Insight III** is one attack in game (354.2% = 308 × 1.15), but it lands as two hits, and the second hit already has the stack the first one activated. The calculator splits it as **91 × 1.15 = 104.65%** and **217 × 1.15 = 249.55%** (91 + 217 = 308). See [Validation](#validation) for how the split was found.
 
 The combo builder tracks all of this on its own: press `G`, set red, then pick the attacks in order.
 
@@ -164,21 +160,23 @@ Fixed elemental bonuses from visages already appear in the character's Elemental
 
 ## Validation
 
-### Current model (exact motion values + hidden +2.23%)
+### Current model
 
-Tested on the training dummy with `stats/midori.txt` (AD 1437, EA 720, Affinity 37%, no Elemental Crit or Elemental %, Apex 9, Skill Boost 3.6%), no buddy, no visage, no gauge, normal hits. All 14 hits land inside the in-game range:
+Tested on the training dummy with `stats/midori.txt` (AD 1437, EA 720, Affinity 37%, no Elemental Crit or Elemental %, Apex 9, Skill Boost 3.6%), no buddy, no visage, 100 / 100 hitzones, normal hits. Her main combo, starting on red:
 
-| Attack | 100 / 100 | 100 / 1 (physical) | 1 / 100 (elemental) | 100 / 100, food 10% |
+| Hit | Gauge | Stacks | Calculator | In game |
 |---|---|---|---|---|
-| Chain Slash I | 418.63 (418.5–419) | 280.29 (280–280.5) | 142.53 (142.5–143) | 449.43 (449–449.5) |
-| Spirit Slash I | 637.04 (637–637.5) | 426.52 (426.5–427) | 216.89 (216.5–217) | |
-| Charged Spirit Blade | 928.26 (928–928.5) | 621.51 (621.5–622) | 316.03 (316–316.5) | |
-| Moment of Insight I | 1401.48 (1401–1401.5) | 938.35 (938–938.5) | 477.15 (477–477.5) | 1504.63 (1504.5–1505) |
+| Moment of Insight I | yellow | 0 | 1516.3 | matches |
+| Great Moment of Insight II | white | 1 | 3039.6 | matches |
+| Great Moment of Insight III - I | none | 2 | 1792.0 | 1792 |
+| Great Moment of Insight III - II | none | 3 | 4467.5 | 4468 |
 
-How each piece was found:
-- **Exact motion values:** with the rounded ones the game shows, no single factor fits all hits (Spirit Slash I and Chain Slash I contradict each other). With the exact ones, every hit agrees.
-- **The missing bonus applies to the whole hit:** the physical-only (100 / 1) and elemental-only (1 / 100) tests are short by the same ~1.7%, so it isn't a physical-only or elemental-only bonus.
-- **It sits in the Dmg% bucket:** with food at 10% the bucket is bigger and the bonus gets diluted. A separate ×1.0167 multiplier would overshoot (449.95 and 1506.35); +2.23% in the bucket fits.
+### How we got here
+
+1. **Exact motion values (× 1.15).** The game shows motion values rounded to 1 decimal. Comparing several attacks with the same setup (Chain Slash I, Spirit Slash I, Charged Spirit Blade, Moment of Insight I), damage ÷ motion value should be the same for all of them, but with the rounded values Spirit Slash I and Chain Slash I contradicted each other, so no formula change could fit both. Every one of her shown values is a whole number × 1.15 rounded (26.4 = 23 × 1.15 = 26.45, 40.3 = 35 × 1.15 = 40.25, ...), and with the exact values all attacks agree.
+2. **A training ground bug, not a hidden bonus.** Those same tests looked like Midori had an extra +2.23% damage, but it turned out to be a bug in the training ground, so it was removed. Without it the combo above matches.
+3. **Gauge drop stacks need a drop and then a hit.** Treating each drop as pending until the next damaging hit (see [Gauge drop passive](#gauge-drop-passive-midori-exclusive)) is what makes Moment of Insight I and Great Moment of Insight II match.
+4. **Great Moment of Insight III split.** The first split (101.42 / 252.78) divided 354.2% in the ratio of the in-game hits (1792 : 4468), which assumes both hits get the same multiplier. They don't (2 and 3 stacks), so the first hit came out too low (1736.5) and the second too high (4525.5). Working back from 1792 at ×1.10 and 4468 at ×1.15 gives 104.66% + 249.60% = 354.26%, i.e. **91 × 1.15** and **217 × 1.15**, which add up to the full 308 × 1.15.
 
 ### Older test
 
