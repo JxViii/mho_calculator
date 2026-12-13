@@ -111,8 +111,6 @@ namespace mhoMath
     return elem * crit_mult(mode, aff, crit_dmg_pct) * (ext_buffs(b) + pct(elem_pct) + pct(b.buddy_core_pct) + pct(b.visage_core_elem_pct)) * pct(hzv_elem);
   }
 
-  //* Spirit Gauge (Long Sword weapon modifier): index = level (0 none, 1 white, 2 yellow, 3 red)
-  //* white 1.05 and red 1.20 tested in game, yellow 1.10 from GameWith's Long Sword guide
   constexpr double SPIRIT_GAUGE_MULT[] = {1.00, 1.05, 1.10, 1.20};
   constexpr int SPIRIT_GAUGE_MAX = 3;
 

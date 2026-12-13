@@ -26,12 +26,11 @@ class Midori
 
     // Character info (same for every Midori, used by the menu)
     static constexpr const char *NAME = "Midori";
-    static constexpr double ELEMENTAL_SPECIALIZATION = 1.35; //* x1.35 to the total damage of every attack
-    //* Skill Boost: SkillType::Skill moves (skills and basic attacks) +1.8% dmg at V, 3.6 at VI, 5.4 at VII
+    static constexpr double ELEMENTAL_SPECIALIZATION = 1.35; //* x1.35 to the total damage of every attack (skills and basic attacks)
     static constexpr double SKILL_BOOST_PCT = 3.6;
-    //* Final Curtain VII gives +150% ultimate dmg, but it's already included in Final Curtain's motion values
-    //* (the in-game skill description shows them after engravings), so adding it again would count it twice
+    //* Unknown Midori-only +2.23% dmg (Dmg% bucket). Found by matching 14 in-game hits; source not identified yet
     static constexpr double ULTIMATE_BONUS_PCT = 0.0;
+    static constexpr double HIDDEN_DMG_PCT = 0.00;
     static constexpr bool USES_SPIRIT_GAUGE = true;      //* white x1.05, yellow x1.10, red x1.20
     static constexpr double GAUGE_DROP_BONUS_PCT = 5.0;  //* +5% dmg each time the gauge drops a level
     static constexpr int GAUGE_DROP_MAX_STACKS = 3;

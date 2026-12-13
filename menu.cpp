@@ -95,11 +95,14 @@ namespace
     }
   };
 
-  //* Spirit Gauge level (0 none, 1 white, 2 yellow, 3 red) and stacks from dropping levels
+  //* Spirit Gauge level (0 none, 1 white, 2 yellow, 3 red) and Midori's gauge drop stacks
+  //* A drop starts as pending: the next hit that deals damage activates it (without benefiting),
+  //* and only the hits after that one get the stack
   struct GaugeState
   {
     int level = 0;
-    int stacks = 0;
+    int stacks = 0;  //* active stacks, these boost the damage
+    int pending = 0; //* drops waiting for a damaging hit to activate them
   };
 
   const char *gaugeName(int level)
@@ -525,15 +528,23 @@ namespace
     GaugeState gauge; //* current Spirit Gauge, changed by each hit
 
     //* What an attack does to the gauge after it hits
-    auto applyGauge = [&](Gauge change) {
+    //* 1) If it dealt damage, it activates the pending drops (they boost the hits after this one)
+    //* 2) Then its own gauge change: a drop becomes a new pending stack
+    auto applyGauge = [&](Gauge change, bool dealt_damage) {
       if (!character.uses_spirit_gauge)
         return;
+      if (dealt_damage)
+      {
+        gauge.stacks = std::min(gauge.stacks + gauge.pending, character.gauge_drop_max_stacks);
+        gauge.pending = 0;
+      }
       if (change == Gauge::Up)
         gauge.level = std::min(gauge.level + 1, mhoMath::SPIRIT_GAUGE_MAX);
       else if (change == Gauge::Down && gauge.level > 0)
       {
         --gauge.level;
-        gauge.stacks = std::min(gauge.stacks + 1, character.gauge_drop_max_stacks);
+        if (character.hasGaugeDrop())
+          gauge.pending = std::min(gauge.pending + 1, character.gauge_drop_max_stacks);
       }
     };
 
@@ -559,6 +570,8 @@ namespace
           const double stack_pct = character.gauge_drop_bonus_pct * gauge.stacks;
           std::cout << " | Gauge drop stacks: " << gauge.stacks << "/" << character.gauge_drop_max_stacks
                     << " (x" << mhoMath::gauge_drop_mult(stack_pct) << " global)";
+          if (gauge.pending > 0)
+            std::cout << " +" << gauge.pending << " pending";
         }
         std::cout << "\n";
       }
@@ -607,7 +620,10 @@ namespace
         gauge.level = readNumber<int>("Spirit Gauge level (0 none, 1 white, 2 yellow, 3 red)", gauge.level, 0,
                                       mhoMath::SPIRIT_GAUGE_MAX);
         if (character.hasGaugeDrop())
-          gauge.stacks = readNumber<int>("Gauge drop stacks", gauge.stacks, 0, character.gauge_drop_max_stacks);
+        {
+          gauge.stacks = readNumber<int>("Gauge drop stacks (active)", gauge.stacks, 0, character.gauge_drop_max_stacks);
+          gauge.pending = readNumber<int>("Pending gauge drops", gauge.pending, 0, character.gauge_drop_max_stacks);
+        }
         continue;
       }
 
@@ -638,7 +654,7 @@ namespace
       const Option &o = options[opt - 1];
       const Damage dmg = attackDamage(calc, o.attack->getMv(), o.skill->getType(), gauge);
       hits.push_back({o.skill->getName(), o.attack->getName(), o.attack->getMv(), o.skill->getType(), gauge, dmg});
-      applyGauge(o.attack->getGauge()); //* the hit uses the gauge it landed with, then changes it
+      applyGauge(o.attack->getGauge(), o.attack->getMv() > 0); //* the hit uses the gauge it landed with, then changes it
       std::cout << "  + " << o.attack->getName() << std::fixed << std::setprecision(1)
                 << ": normal " << dmg.normal << " | crit " << dmg.crit << " | average " << dmg.avg
                 << std::defaultfloat << std::setprecision(6) << "\n";

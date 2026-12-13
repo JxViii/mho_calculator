@@ -12,7 +12,9 @@ How the calculator models Midori (Long Sword, Classic moveset). These rules appl
 
 ## Moveset
 
-Motion values are in %. Skill types decide which engraving bonus a move would get (see [Engravings](#engravings)).
+Motion values are in %. The game shows them rounded to 1 decimal, but **her real motion values are whole numbers × 1.15** (Chain Slash I shows 26.4% but is 23 × 1.15 = 26.45%). `midori_skills.hpp` writes them as `base * MV_SCALE` so the exact value is used. Every move fits this except Final Curtain's first hit (296.1). See [Validation](#validation) for how this was confirmed. The numbers in the table below are the rounded ones the game shows.
+
+Skill types decide which engraving bonus a move would get (see [Engravings](#engravings)).
 
 | Group | Type | Attacks (MV%) |
 |---|---|---|
@@ -35,6 +37,10 @@ Added to the Dmg% bucket:
 - **+0.025% damage for every point of Elemental Attack above 1000**
 
 Buddy and visage Affinity / Elemental buffs count toward it (not confirmed, see the README).
+
+### Hidden +2.23% damage
+
+Midori also gets an extra **+2.23% damage in the Dmg% bucket** that we haven't traced to any trait or engraving yet (`HIDDEN_DMG_PCT` in `midori.hpp`). The calculator adds it to the core passive, so the menu shows her core passive 2.23% higher than the formula above gives. MC doesn't have it: his damage matches without it.
 
 ---
 
@@ -91,14 +97,19 @@ For example, starting on red:
 
 **Exception: if you parry with Moment of Insight I, skip Mandatory Gauge Level Down!** and start directly with Moment of Insight I.
 
-So the real damage goes as follows when we are talking about multipliers:
-> I'll be talking in this notation: "spirit gauge level" | "gauge drop boost stacks"
-- Moment of Insight I - yellow | 0
-- Moment of Insight II - white | 1
-- Moment of Insight III - first hit - none | 2
-- Moment of Insight III - second hit - none | 3
+Her main combo, starting on red, with the gauge level and active drop stacks each hit gets (see the [gauge drop passive](#gauge-drop-passive-midori-exclusive) for why the stacks lag behind):
 
-If you want to recreate the combo you have to set up the gauge yourself in each step
+| Pick | Gauge | Stacks | Multiplier |
+|---|---|---|---|
+| Mandatory Gauge Level Down! | red → yellow | n/a | 0 damage |
+| Moment of Insight I | yellow | 0 | ×1.10 |
+| Great Moment of Insight II | white | 1 | ×1.05 × 1.05 |
+| Great Moment of Insight III - I | none | 2 | ×1.10 |
+| Great Moment of Insight III - II | none | 3 | ×1.15 |
+
+**Great Moment of Insight III** is one attack in game (354.2% = 308 × 1.15), but it lands as two hits, and the second hit already has the stack the first one activated. The calculator splits it as **91 × 1.15 = 104.65%** and **217 × 1.15 = 249.55%** (91 + 217 = 308). This split was found from in-game damage (1792 and 4468 in this combo) taking the different stacks into account. An earlier split (101.42 / 252.78) assumed both hits had the same multiplier, which made the first hit too low and the second too high.
+
+The combo builder tracks all of this on its own: press `G`, set red, then pick the attacks in order.
 
 ### Gauge drop passive (Midori exclusive)
 
@@ -112,6 +123,14 @@ damage = (physical + elemental) × MV% × 0.4 × Elemental Specialization × Spi
 
 Each time the gauge drops a level, Midori gets **+5%**, up to **3 stacks**. Stacks last for the rest of the combo.
 
+**A stack doesn't apply right away.** It needs a drop and then a hit:
+
+1. The gauge drops: the stack is **pending**.
+2. The next hit that **deals damage** activates it, but doesn't get the bonus itself.
+3. Every hit **after** that one gets the stack.
+
+So if attack A drops the gauge, the next damaging hit B activates the stack and the hit after B is the first to get it. A hit that deals no damage (like Mandatory Gauge Level Down!) doesn't activate anything, so pending stacks wait for the next real hit. That's why in the combo above each hit has one stack fewer than the drops before it.
+
 The stacks are a **global multiplier** on the whole hit, separate from the Dmg% bucket and from the Spirit Gauge multiplier:
 
 ```
@@ -123,9 +142,9 @@ For example, red with 2 stacks is ×1.20 (gauge) × 1.10 (stacks) = **×1.32**.
 ### In the combo builder
 
 - Attacks that change the gauge show `gauge +1` or `gauge -1` next to them.
-- The header shows the current gauge level and the drop stacks with their multiplier, for example `Spirit Gauge: red (x1.2) | Gauge drop stacks: 2/3 (x1.1 global)`.
-- `G` sets the gauge level and stacks by hand, for example to start a combo on red.
-- `U` (undo) also restores the gauge and stacks to what they were before the last hit.
+- The header shows the current gauge level, the active drop stacks with their multiplier and any pending drops, for example `Spirit Gauge: white (x1.05) | Gauge drop stacks: 1/3 (x1.05 global) +1 pending`.
+- `G` sets the gauge level, the active stacks and the pending drops by hand, for example to start a combo on red.
+- `U` (undo) also restores the gauge, stacks and pending drops to what they were before the last hit.
 
 ---
 
@@ -144,6 +163,24 @@ Fixed elemental bonuses from visages already appear in the character's Elemental
 ---
 
 ## Validation
+
+### Current model (exact motion values + hidden +2.23%)
+
+Tested on the training dummy with `stats/midori.txt` (AD 1437, EA 720, Affinity 37%, no Elemental Crit or Elemental %, Apex 9, Skill Boost 3.6%), no buddy, no visage, no gauge, normal hits. All 14 hits land inside the in-game range:
+
+| Attack | 100 / 100 | 100 / 1 (physical) | 1 / 100 (elemental) | 100 / 100, food 10% |
+|---|---|---|---|---|
+| Chain Slash I | 418.63 (418.5–419) | 280.29 (280–280.5) | 142.53 (142.5–143) | 449.43 (449–449.5) |
+| Spirit Slash I | 637.04 (637–637.5) | 426.52 (426.5–427) | 216.89 (216.5–217) | |
+| Charged Spirit Blade | 928.26 (928–928.5) | 621.51 (621.5–622) | 316.03 (316–316.5) | |
+| Moment of Insight I | 1401.48 (1401–1401.5) | 938.35 (938–938.5) | 477.15 (477–477.5) | 1504.63 (1504.5–1505) |
+
+How each piece was found:
+- **Exact motion values:** with the rounded ones the game shows, no single factor fits all hits (Spirit Slash I and Chain Slash I contradict each other). With the exact ones, every hit agrees.
+- **The missing bonus applies to the whole hit:** the physical-only (100 / 1) and elemental-only (1 / 100) tests are short by the same ~1.7%, so it isn't a physical-only or elemental-only bonus.
+- **It sits in the Dmg% bucket:** with food at 10% the bucket is bigger and the bonus gets diluted. A separate ×1.0167 multiplier would overshoot (449.95 and 1506.35); +2.23% in the bucket fits.
+
+### Older test
 
 Tested on the training dummy (max sliders, 80 / 80 hitzones), with AD 1531, EA 1118, Affinity 69.8%, Elemental Crit 11.7%, Elemental % 51.6, Apex 6, Ruger Aidal:
 
