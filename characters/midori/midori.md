@@ -16,11 +16,11 @@ Motion values are in %. Skill types decide which engraving bonus a move would ge
 
 | Group | Type | Attacks (MV%) |
 |---|---|---|
-| Chain Slash | Basic | Chain Slash I (26.4), II (14.9), III (24.1), IV (34.5), V (51.7), Sidestep Slash (24.1) |
+| Chain Slash | Basic (tagged as Skill) | Chain Slash I (26.4), II (14.9), III (24.1), IV (34.5), V (51.7), Sidestep Slash (24.1) |
 | Evade | Basic | Sliding Slash (26.4), Side Slash (69.0), Peerless Slash (136.8) |
 | Spirit Slash (Skill 1) | Skill | Spirit Slash I (40.3), II (44.8), III (131.1), Spirit Step Slash (44.8), Charged Spirit Blade (58.6) |
-| Blade of Truth (Skill 2) | Skill | Blade of Truth (48.3), Rupture I (101.2), Rupture II (63.2) |
-| Moment of Insight (Skill 3) | Skill | Moment of Insight I (88.5), II (141.4), Great II (177.1), III (282.9), Great III (354.2), Parry Burst (0) |
+| Blade of Truth (Skill 2) | Skill | Blade of Truth - First hit (24.15), Second hit (24.15), Rupture I (101.2), Rupture II (63.2) |
+| Moment of Insight (Skill 3) | Skill | Mandatory Gauge Level Down! (0), Moment of Insight I (88.5), II (141.4), Great II (177.1), III (282.9), Great III (354.2) |
 | Final Curtain | Ultimate | Final Curtain (296.1), Rupture I (207.0), Rupture II (46.0) |
 
 Ultimate: 110 max energy, starts with 30, 33 s cooldown.
@@ -46,11 +46,8 @@ Multiplies the total damage of every attack by **×1.35** (Fire Specialization V
 
 ## Engravings
 
-The in-game skill descriptions show motion values **after** engravings, so these bonuses are already inside the motion values in `midori_skills.hpp`. The calculator adds **+0%** for them, otherwise they would be counted twice.
-
-- **Skill Boost**: skills (Skill 1, 2 and 3) deal +1.8% damage at V, 3.6% at VI, 5.4% at VII. `SKILL_BOOST_PCT = 0` in `midori.hpp`. When you engrave a higher level, update the skills' motion values instead.
-- **Final Curtain VII**: the ultimate deals +150% damage. `ULTIMATE_BONUS_PCT = 0` in `midori.hpp`.
-- Basic attacks and evades get neither.
+- **Skill Boost**: skills deal +1.8% damage at V, 3.6% at VI, 5.4% at VII, added to Dmg%. Basic attacks (Chain Slash) count as skills, so they get it too; evades don't. Set `SKILL_BOOST_PCT` in `midori.hpp` to your level (currently 3.6).
+- **Final Curtain VII**: the ultimate deals +150% damage, but the in-game skill description already shows Final Curtain's motion values with it, so the calculator adds **+0%** (`ULTIMATE_BONUS_PCT = 0` in `midori.hpp`). Otherwise it would be counted twice.
 
 How we found it: with the +150% added to the Dmg% bucket, Final Curtain came out at about 31.7k on average, while in game it hits 16.5k–17k. With +0% it comes out at about 17.5k, the same ~3–4% over the game that Chain Slash I shows. Treating it as a separate ×2.5 or ×1.5 multiplier, as +50%, or applying it only to some hits or only to the physical part all missed by 30% or more.
 
@@ -64,32 +61,69 @@ Each hit is multiplied by the gauge level it lands with:
 |---|---|---|
 | None | ×1.00 | |
 | White | ×1.05 | Tested in game |
-| Yellow | ×1.10 | [GameWith's Long Sword guide](https://gamewith.ai/monster-hunter-outlanders/en/articles/long-sword-guide), citing the in-game tutorial |
+| Yellow | ×1.10 | In-game tutorial |
 | Red | ×1.20 | Tested in game |
 
 ### Raising and lowering the gauge
 
 Each attack can raise or lower the gauge one level. Current markings:
 
-- **Raise the gauge (+1):** Peerless Slash, Spirit Slash III, Charged Spirit Blade, Blade of Truth, Parry Burst
-- **Lower the gauge (−1):** Moment of Insight I, Moment of Insight II, Great Moment of Insight II, Moment of Insight III, Great Moment of Insight III
+- **Raise the gauge (+1):** Peerless Slash, Spirit Slash III, Charged Spirit Blade, Blade of Truth - First hit
+- **Lower the gauge (−1):** Mandatory Gauge Level Down!, Moment of Insight I, Moment of Insight II, Great Moment of Insight II, Moment of Insight III, Great Moment of Insight III
 
 To change them, edit `midori_skills.hpp`: add `Gauge::Up` or `Gauge::Down` after the motion value, for example `Attack("Spirit Slash III", 131.1f, Gauge::Up)`. Attacks without it don't change the gauge. Update the list above too.
 
-- **Parry Burst** (in the Moment of Insight group) deals **0 damage** and only raises the gauge one level.
 - An attack's own damage uses the gauge it lands with; the change happens after it hits.
-- The gauge tops out at red: raising it at red does nothing.
-- Lowering an empty gauge does nothing: it stays empty and no drop stack is gained. For example, starting on yellow and using four gauge-lowering attacks goes yellow → white → none → none.
-- Combos start with an empty gauge and no stacks.
 
-### Gauge drop passive
+### Moment of Insight: the windup already spends a level
 
-Each time the gauge drops a level, Midori gets **+5% damage** (Dmg% bucket), up to **3 stacks**. Stacks last for the rest of the combo.
+Each Moment of Insight hit is multiplied by the gauge **one level below** the one you start it with. The windup of the attack already spends the level, so by the time it hits, the gauge has dropped.
+
+To model this, start every Moment of Insight chain with **Mandatory Gauge Level Down!**: it deals 0 damage and only lowers the gauge one level. After it, each Moment of Insight hit uses the right (lower) multiplier.
+
+For example, starting on red:
+
+| Pick | Gauge when it hits |
+|---|---|
+| Mandatory Gauge Level Down! | red → yellow (0 damage) |
+| Moment of Insight I | yellow (×1.10) |
+| Moment of Insight II | white (×1.05) |
+
+**Exception: if you parry with Moment of Insight I, skip Mandatory Gauge Level Down!** and start directly with Moment of Insight I.
+
+So the real damage goes as follows when we are talking about multipliers:
+> I'll be talking in this notation: "spirit gauge level" | "gauge drop boost stacks"
+- Moment of Insight I - yellow | 0
+- Moment of Insight II - white | 1
+- Moment of Insight III - first hit - none | 2
+- Moment of Insight III - second hit - none | 3
+
+If you want to recreate the combo you have to set up the gauge yourself in each step
+
+### Gauge drop passive (Midori exclusive)
+
+**Only Midori has this.** Other Spirit Gauge characters (like MC LS) use the gauge multipliers but get no drop stacks, and the menu doesn't show or ask for stacks for them.
+
+So for Midori the full formula has one more multiplier than the [general one](../../README.md#damage-formula):
+
+```
+damage = (physical + elemental) × MV% × 0.4 × Elemental Specialization × Spirit Gauge × Gauge drop stacks
+```
+
+Each time the gauge drops a level, Midori gets **+5%**, up to **3 stacks**. Stacks last for the rest of the combo.
+
+The stacks are a **global multiplier** on the whole hit, separate from the Dmg% bucket and from the Spirit Gauge multiplier:
+
+```
+damage × (1 + 5% × stacks)
+```
+
+For example, red with 2 stacks is ×1.20 (gauge) × 1.10 (stacks) = **×1.32**.
 
 ### In the combo builder
 
 - Attacks that change the gauge show `gauge +1` or `gauge -1` next to them.
-- The header shows the current gauge level and drop stacks.
+- The header shows the current gauge level and the drop stacks with their multiplier, for example `Spirit Gauge: red (x1.2) | Gauge drop stacks: 2/3 (x1.1 global)`.
 - `G` sets the gauge level and stacks by hand, for example to start a combo on red.
 - `U` (undo) also restores the gauge and stacks to what they were before the last hit.
 

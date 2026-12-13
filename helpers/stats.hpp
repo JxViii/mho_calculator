@@ -11,7 +11,7 @@ private:
   float _elem_percentage;
   //! Outside Factors
   int _food_dmg_percentage;
-  int _apx_level; //* Apex bonus: 30% + 0.1% * (apx_level - 1) (0 = none)
+  int _apx_level; //* Apex Traveler level, 0 = none (bonus in mhoMath::apex_bonus)
 
 public:
   // Constructors
