@@ -7,5 +7,5 @@ elemental_attack = 0
 affinity = 15         # %
 elemental_crit = 0   # elemental crit damage %
 elemental_pct = 0    # elemental damage %
-food_pct = 0            # food damage %
-apex_level = 11
+food_pct = 10            # food damage %
+apex_level = 12

@@ -7,7 +7,6 @@
 
 namespace mc_bow
 
-//TODO: Muchos de los ataques son multiples flechas asi que hay que multiplicar por el numero de flechas
 {
   //* Basic Attack | Adventure: Attack
   inline const Skill RAPID_FIRE("Rapid Fire", {

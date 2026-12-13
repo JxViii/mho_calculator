@@ -28,7 +28,7 @@ class Mc_ls
     // Character info (same for every Mc_ls, used by the menu)
     static constexpr const char *NAME = "MC LS";
     //* All Elemental Specialization Bonus VII: 35% more total damage with any elemental weapon
-    static constexpr double ELEMENTAL_SPECIALIZATION = 1;
+    static constexpr double ELEMENTAL_SPECIALIZATION = 1.25;
     //* Skill Boost VII gives skills +5.4% dmg, but like Midori's it's already included in the
     //* skills' motion values, so adding it again would count it twice
     static constexpr double SKILL_BOOST_PCT = 0.0;
