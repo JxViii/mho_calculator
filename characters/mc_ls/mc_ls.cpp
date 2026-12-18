@@ -1,6 +1,7 @@
 #include "mc_ls.hpp"
 #include "mc_ls_skills.hpp"
 #include "mc_ls_visages.hpp"
+#include "mc_ls_armor_sets.hpp"
 
 #include <algorithm>
 
@@ -22,7 +23,7 @@ float Mc_ls::getCorePassive() const { return _core_passive; }
 // Character info
 const std::vector<Skill> &Mc_ls::skills() { return mc_ls::ALL; }
 const std::vector<Visage> &Mc_ls::visages() { return mc_ls::VISAGES; }
-
+const std::vector<ArmorSet> &Mc_ls::armorSets() { return mc_ls::ARMOR_SETS; }
 void Mc_ls::Core_Passive()
 {
     //! Hunting Technique IV (only with an elemental specialization active):

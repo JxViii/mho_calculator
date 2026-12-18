@@ -1,6 +1,7 @@
 #include "mc_bow.hpp"
 #include "mc_bow_skills.hpp"
 #include "mc_bow_visages.hpp"
+#include "mc_bow_armor_sets.hpp"
 
 #include <algorithm>
 
@@ -22,7 +23,7 @@ float Mc_bow::getCorePassive() const { return _core_passive; }
 // Character info
 const std::vector<Skill> &Mc_bow::skills() { return mc_bow::ALL; }
 const std::vector<Visage> &Mc_bow::visages() { return mc_bow::VISAGES; }
-
+const std::vector<ArmorSet> &Mc_bow::armorSets() { return mc_bow::ARMOR_SETS; }
 
 void Mc_bow::Core_Passive(){
     //! Every 1% affinity, dmg% += 0.25, cap = 22.5%

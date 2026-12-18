@@ -7,10 +7,17 @@
 //! TODO: Implement to menu: Armor skills are not implemented in the menu yet, so they are not used in the calculations yet
 
 // armor_skill.hpp
-struct ArmorLevel
+class ArmorLevel
 {
-  int dmg_pct = 0;      //* dmg% acumulado en este nivel
-  int elem_dmg_pct = 0; //* elem dmg% acumulado en este nivel
+  private:
+    int _dmg_pct = 0;      //* dmg% acumulado en este nivel
+    int _elem_dmg_pct = 0; //* elem dmg% acumulado en este nivel
+
+  public:
+  ArmorLevel(int dmg_pct = 0, int elem_dmg_pct = 0);
+    int getDmgPct() const;
+    int getElemDmgPct() const;
+
 };
 
 class ArmorSkill
@@ -24,12 +31,12 @@ class ArmorSkill
     ArmorSkill(const std::string &name, const std::vector<ArmorLevel> &levels,
                const std::string &comment = "");
 
-
     // Getters
     const std::string &getName() const;
     const std::string &getComment() const;
-    int maxLevel() const;
-    //* level 0 = inactiva -> {0, 0}; fuera de rango se recorta a maxLevel()
+    int maxLevel() const;                 //* _levels.size()
+    int getDmgPct(int level) const;       //* level 0 -> 0, fuera de rango -> se recorta
+    int getElemDmgPct(int level) const;
     ArmorLevel at(int level) const;
 };
 

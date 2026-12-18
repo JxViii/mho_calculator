@@ -1,5 +1,7 @@
 #include "menu.hpp"
 
+#include "armorSkills/armor_set.hpp"
+#include "armorSkills/armor_skills_list.hpp"
 #include "buddies/buddies.hpp"
 #include "characters/midori/midori.hpp"
 #include "characters/mc_bow/mc_bow.hpp"
@@ -33,6 +35,7 @@ namespace
     std::string name;
     const std::vector<Skill> &(*skills)();
     const std::vector<Visage> &(*visages)(); //* the only visages this character can choose and compare
+    const std::vector<ArmorSet> &(*armor_sets)(); //* the armor sets this character can preload
     float (*corePassive)(const Stats &); //* dmg% bonus from the character's core passive
     double elemental_specialization;     //* multiplier to the total damage of every attack (1.0 = none)
     double skill_boost_pct;              //* dmg% for SkillType::Skill moves (Skill Boost engraving)
@@ -56,13 +59,13 @@ namespace
 
   //! Add new characters here
   const std::vector<Character> CHARACTERS = {
-    {Midori::NAME, &Midori::skills, &Midori::visages, [](const Stats &s) { return Midori(s).getCorePassive(); },
+    {Midori::NAME, &Midori::skills, &Midori::visages, &Midori::armorSets, [](const Stats &s) { return Midori(s).getCorePassive(); },
      Midori::ELEMENTAL_SPECIALIZATION, Midori::SKILL_BOOST_PCT, Midori::ULTIMATE_BONUS_PCT,
      Midori::USES_SPIRIT_GAUGE, Midori::GAUGE_DROP_BONUS_PCT, Midori::GAUGE_DROP_MAX_STACKS},
-    {Mc_bow::NAME, &Mc_bow::skills, &Mc_bow::visages, [](const Stats &s) { return Mc_bow(s).getCorePassive(); },
+    {Mc_bow::NAME, &Mc_bow::skills, &Mc_bow::visages, &Mc_bow::armorSets, [](const Stats &s) { return Mc_bow(s).getCorePassive(); },
      Mc_bow::ELEMENTAL_SPECIALIZATION, Mc_bow::SKILL_BOOST_PCT, Mc_bow::ULTIMATE_BONUS_PCT,
      Mc_bow::USES_SPIRIT_GAUGE, 0.0, 0},
-    {Mc_ls::NAME, &Mc_ls::skills, &Mc_ls::visages, [](const Stats &s) { return Mc_ls(s).getCorePassive(); },
+    {Mc_ls::NAME, &Mc_ls::skills, &Mc_ls::visages, &Mc_ls::armorSets, [](const Stats &s) { return Mc_ls(s).getCorePassive(); },
      Mc_ls::ELEMENTAL_SPECIALIZATION, Mc_ls::SKILL_BOOST_PCT, Mc_ls::ULTIMATE_BONUS_PCT,
      Mc_ls::USES_SPIRIT_GAUGE, 0.0, 0},
   };
@@ -74,6 +77,37 @@ namespace
     int tier = 1;
 
     BuddyTier buffs() const { return buddy ? buddy->tier(tier) : BuddyTier{}; }
+  };
+
+  //* One chosen armor skill and its level (level 0 = not active, never stored)
+  struct ArmorChoice
+  {
+    const ArmorSkill *skill;
+    int level;
+  };
+
+  //* Chosen armor skills (only the ones with level > 0)
+  struct ArmorSetup
+  {
+    std::vector<ArmorChoice> skills;
+
+    //* Total dmg% (physical + elemental bucket) from the active armor skills
+    double dmgPct() const
+    {
+      double sum = 0.0;
+      for (const ArmorChoice &a : skills)
+        sum += a.skill->getDmgPct(a.level);
+      return sum;
+    }
+
+    //* Total elemental dmg% (elemental only) from the active armor skills
+    double elemPct() const
+    {
+      double sum = 0.0;
+      for (const ArmorChoice &a : skills)
+        sum += a.skill->getElemDmgPct(a.level);
+      return sum;
+    }
   };
 
   //* Used when no visage is chosen (every buff 0)
@@ -130,6 +164,7 @@ namespace
     const Visage *visage;
     mhoMath::Hzv hzv;
     std::vector<Hit> hits;
+    ArmorSetup armor;
 
     Damage total() const
     {
@@ -268,6 +303,22 @@ namespace
       std::cout << "    Note: " << v.getComment() << "\n";
   }
 
+  void printArmor(const ArmorSetup &a)
+  {
+    if (a.skills.empty())
+    {
+      std::cout << "  Armor skills: none\n";
+      return;
+    }
+    std::cout << "  Armor skills: ";
+    for (std::size_t i = 0; i < a.skills.size(); ++i)
+    {
+      const ArmorChoice &c = a.skills[i];
+      std::cout << (i ? ", " : "") << c.skill->getName() << " Lv" << c.level;
+    }
+    std::cout << "\n    Total: dmg " << a.dmgPct() << "% | Elem dmg " << a.elemPct() << "%\n";
+  }
+
   void printHzv(const mhoMath::Hzv &h)
   {
     std::cout << "  HZV weapon " << h.weapon << " | HZV elem " << h.elem << "\n";
@@ -343,13 +394,14 @@ namespace
     float core_passive;
     double elemental_specialization;
     const Character *character;
+    ArmorSetup armor;
   };
 
   Calc makeCalc(const Character &character, const Stats &base_stats, const BuddyChoice &buddy,
-                const Visage &visage, const mhoMath::Hzv &hzv)
+                const Visage &visage, const mhoMath::Hzv &hzv, const ArmorSetup &armor)
   {
     Calc c{withVisage(withBuddy(base_stats, buddy.buffs()), visage), buddy.buffs(), &visage, hzv, 0.0f,
-           character.elemental_specialization, &character};
+           character.elemental_specialization, &character, armor};
     c.core_passive = character.corePassive(c.stats); //* uses the stats with buddy + visage
     return c;
   }
@@ -367,6 +419,8 @@ namespace
     buffs.visage_core_phy_pct = c.visage->getCorePhyBuff();
     buffs.visage_core_elem_pct = c.visage->getCoreElemBuff();
     buffs.move_bonus_pct = c.character->moveBonus(type);
+    buffs.armor_dmg_pct = c.armor.dmgPct();
+    buffs.armor_elem_pct = c.armor.elemPct();
     if (c.character->uses_spirit_gauge)
       buffs.gauge_stack_pct = c.character->gauge_drop_bonus_pct * g.stacks;
     const double weapon_mod = c.character->uses_spirit_gauge ? mhoMath::spirit_gauge_mult(g.level) : 1.0;
@@ -491,6 +545,93 @@ namespace
     return list[opt - 1];
   }
 
+  //* Sets every level from a preset (replaces what was chosen). Skills the list doesn't know are reported and skipped
+  void applyArmorSet(const ArmorSet &set, std::vector<int> &levels)
+  {
+    std::fill(levels.begin(), levels.end(), 0);
+    for (const ArmorSetEntry &e : set.getEntries())
+    {
+      const ArmorSkill *skill = armor_skills::find(e.skill);
+      if (!skill)
+      {
+        std::cout << "  Unknown armor skill \"" << e.skill << "\" in \"" << set.getName() << "\", skipped.\n";
+        continue;
+      }
+      levels[skill - &armor_skills::ALL[0]] = std::clamp(e.level, 0, skill->maxLevel());
+    }
+  }
+
+  //* Lets the user pick one of the character's armor sets. Returns nullptr to go back
+  const ArmorSet *chooseArmorSet(const Character &character)
+  {
+    const std::vector<ArmorSet> &sets = character.armor_sets();
+    title(character.name + " - Armor presets");
+    for (std::size_t i = 0; i < sets.size(); ++i)
+    {
+      std::cout << "  " << i + 1 << ") " << sets[i].getName() << "\n       ";
+      const auto &entries = sets[i].getEntries();
+      for (std::size_t j = 0; j < entries.size(); ++j)
+        std::cout << (j ? ", " : "") << entries[j].skill << " Lv" << entries[j].level;
+      std::cout << "\n";
+      if (!sets[i].getComment().empty())
+        std::cout << "       Note: " << sets[i].getComment() << "\n";
+    }
+    std::cout << "  B) Back\n";
+
+    const int opt = readOption(static_cast<int>(sets.size()), "B");
+    return opt < 0 ? nullptr : &sets[opt - 1];
+  }
+
+  //* Lets the user set the level of each armor skill (0 = not active), or load one of the character's presets first
+  //* `current` is the previous setup, so changing it keeps what was already chosen
+  ArmorSetup chooseArmor(const Character &character, const ArmorSetup &current = {})
+  {
+    const std::vector<ArmorSkill> &list = armor_skills::ALL;
+
+    std::vector<int> levels(list.size(), 0);
+    for (const ArmorChoice &c : current.skills)
+      levels[c.skill - &list[0]] = c.level;
+
+    while (true)
+    {
+      title("Armor skills");
+      for (std::size_t i = 0; i < list.size(); ++i)
+      {
+        const ArmorSkill &s = list[i];
+        std::cout << "  " << i + 1 << ") " << std::left << std::setw(34) << s.getName() << std::right
+                  << " Lv " << levels[i] << "/" << s.maxLevel()
+                  << " | dmg " << s.getDmgPct(levels[i]) << "% | elem dmg " << s.getElemDmgPct(levels[i]) << "%\n";
+        if (!s.getComment().empty())
+          std::cout << "       Note: " << s.getComment() << "\n";
+      }
+      const bool has_sets = !character.armor_sets().empty();
+      if (has_sets)
+        std::cout << "  S) Load a preset (replaces the levels above)\n";
+      std::cout << "  C) Clear all\n"
+                << "  D) Done\n";
+
+      const int opt = readOption(static_cast<int>(list.size()), has_sets ? "SCD" : "CD");
+      if (opt == -'D')
+        break;
+      else if (opt == -'C')
+        std::fill(levels.begin(), levels.end(), 0);
+      else if (opt == -'S')
+      {
+        if (const ArmorSet *set = chooseArmorSet(character))
+          applyArmorSet(*set, levels);
+      }
+      else
+        levels[opt - 1] = readNumber<int>(list[opt - 1].getName() + " level (0 = off)", levels[opt - 1], 0,
+                                         list[opt - 1].maxLevel());
+    }
+
+    ArmorSetup setup;
+    for (std::size_t i = 0; i < list.size(); ++i)
+      if (levels[i] > 0)
+        setup.skills.push_back({&list[i], levels[i]});
+    return setup;
+  }
+
   //* Asks both hitzone values. Enter keeps the value in [brackets] (100 = 1:1)
   mhoMath::Hzv fillHzv(const mhoMath::Hzv &current = {})
   {
@@ -507,10 +648,10 @@ namespace
   //* Every attack of every skill is listed (grouped by skill) and picked by its number
   std::optional<std::vector<Hit>> buildCombo(const Character &character, const Stats &base_stats,
                                              const BuddyChoice &buddy, const Visage &visage,
-                                             const mhoMath::Hzv &hzv)
+                                             const mhoMath::Hzv &hzv, const ArmorSetup &armor)
   {
     const std::vector<Skill> &skills = character.skills();
-    const Calc calc = makeCalc(character, base_stats, buddy, visage, hzv);
+    const Calc calc = makeCalc(character, base_stats, buddy, visage, hzv, armor);
     const float core_passive = calc.core_passive;
 
     //* Flat list: option number -> (skill, attack)
@@ -557,6 +698,7 @@ namespace
       title(character.name + " - Build combo");
       printBuddy(buddy);
       printVisage(visage);
+      printArmor(armor);
       std::cout << "  Core passive: +" << core_passive << "% dmg"
                 << " | Elemental specialization: x" << calc.elemental_specialization << "\n"
                 << "  Skill Boost: +" << character.skill_boost_pct << "% (skills)"
@@ -677,6 +819,7 @@ namespace
       printStats(c.stats);
       printBuddy(c.buddy);
       printVisage(*c.visage);
+      printArmor(c.armor);
       printHzv(c.hzv);
       printHits(c.hits, c.total());
     }
@@ -684,7 +827,8 @@ namespace
 
   //* Recomputes the same combo with no visage and with each of the character's visages, best first
   void compareVisages(const Character &character, const Stats &stats, const BuddyChoice &buddy,
-                      const Visage &current, const mhoMath::Hzv &hzv, const std::vector<Hit> &hits)
+                      const Visage &current, const mhoMath::Hzv &hzv, const ArmorSetup &armor,
+                      const std::vector<Hit> &hits)
   {
     struct Row
     {
@@ -700,7 +844,7 @@ namespace
     double current_total = 0.0;
     for (const Visage *v : options)
     {
-      const Calc calc = makeCalc(character, stats, buddy, *v, hzv);
+      const Calc calc = makeCalc(character, stats, buddy, *v, hzv, armor);
       double total = 0.0;
       for (const Hit &h : hits)
         total += attackDamage(calc, h.mv, h.type, h.gauge).avg; //* compare by average damage
@@ -711,7 +855,7 @@ namespace
     std::sort(rows.begin(), rows.end(), [](const Row &a, const Row &b) { return a.total > b.total; });
 
     title("Compare visages (last combo)");
-    std::cout << "  Same stats, buddy, hitzones and attacks. * = current visage\n\n";
+    std::cout << "  Same stats, buddy, armor skills, hitzones and attacks. * = current visage\n\n";
     std::cout << std::fixed << std::setprecision(1);
     std::cout << "  " << std::left << std::setw(4) << "#" << std::setw(30) << "Visage"
               << std::right << std::setw(8) << "Cost" << std::setw(12) << "Avg total"
@@ -742,22 +886,24 @@ namespace
     Stats stats = preset ? *preset : getStats(character->name);
     BuddyChoice buddy = chooseBuddy();
     const Visage *visage = &chooseVisage(*character);
+    ArmorSetup armor = chooseArmor(*character);
     mhoMath::Hzv hzv = fillHzv();
     std::vector<Hit> last_hits; //* attacks of the last finished combo, for comparing visages
 
     while (true)
     {
-      std::optional<std::vector<Hit>> hits = buildCombo(*character, stats, buddy, *visage, hzv);
+      std::optional<std::vector<Hit>> hits = buildCombo(*character, stats, buddy, *visage, hzv, armor);
 
       if (hits)
       {
-        Combo combo{"", character->name, stats, buddy, visage, hzv, *hits};
+        Combo combo{"", character->name, stats, buddy, visage, hzv, *hits, armor};
         last_hits = *hits;
 
         title("Combo result");
         printStats(stats);
         printBuddy(buddy);
         printVisage(*visage);
+        printArmor(armor);
         printHzv(hzv);
         printHits(combo.hits, combo.total());
 
@@ -782,10 +928,11 @@ namespace
                   << "  3) Change buddy\n"
                   << "  4) Change visage\n"
                   << "  5) Change hitzones\n"
-                  << "  6) Compare visages on the last combo\n"
+                  << "  6) Change armor sets\n"
+                  << "  7) Compare visages on the last combo\n"
                   << "  B) Back to main menu\n";
 
-        const int opt = readOption(6, "B");
+        const int opt = readOption(7, "B");
         if (opt == 2)
           stats = getStats(character->name, stats);
         else if (opt == 3)
@@ -795,11 +942,13 @@ namespace
         else if (opt == 5)
           hzv = fillHzv(hzv);
         else if (opt == 6)
+          armor = chooseArmor(*character, armor);
+        else if (opt == 7)
         {
           if (last_hits.empty())
             std::cout << "  No finished combo yet.\n";
           else
-            compareVisages(*character, stats, buddy, *visage, hzv, last_hits);
+            compareVisages(*character, stats, buddy, *visage, hzv, armor, last_hits);
           again = true; //* back to this menu after comparing
         }
         else if (opt < 0)

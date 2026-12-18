@@ -4,6 +4,7 @@
 #include "../../helpers/skill.hpp"
 #include "../../helpers/stats.hpp"
 #include "../../visages/visage.hpp"
+#include "../../armorSkills/armor_set.hpp"
 
 
 #include <vector>
@@ -34,6 +35,7 @@ class Mc_bow
     static constexpr bool USES_SPIRIT_GAUGE = false;      //* white x1.05, yellow x1.10, red x1.20
     static const std::vector<Skill> &skills();
     static const std::vector<Visage> &visages(); //* the only visages offered for Mc_bow
+    static const std::vector<ArmorSet> &armorSets(); //* the armor sets that can be preloaded for Mc_bow
 };
 
 #endif // MC_BOW_HPP

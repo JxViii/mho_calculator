@@ -4,6 +4,8 @@
 #include "../../helpers/skill.hpp"
 #include "../../helpers/stats.hpp"
 #include "../../visages/visage.hpp"
+#include "../../armorSkills/armor_set.hpp"
+
 
 #include <vector>
 
@@ -34,6 +36,7 @@ class Midori
     static constexpr int GAUGE_DROP_MAX_STACKS = 3;
     static const std::vector<Skill> &skills();
     static const std::vector<Visage> &visages(); //* the only visages offered for Midori
+    static const std::vector<ArmorSet> &armorSets(); //* the armor sets that can be preloaded for Midori
 };
 
 #endif

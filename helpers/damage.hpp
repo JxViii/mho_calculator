@@ -36,6 +36,8 @@ namespace mhoMath
     double visage_core_elem_pct = 0.0; //* visage core elemental buff, elemental only
     double move_bonus_pct = 0.0;       //* engraving bonus for this kind of move (Skill Boost / ultimate), dmg bucket
     double gauge_stack_pct = 0.0;      //* Midori only: +5% per gauge level lost (max 3 stacks), global multiplier
+    double armor_dmg_pct = 0.0;        //* Sum of dmg% gotten by armor skills
+    double armor_elem_pct = 0.0;       //* Sum of elem dmg% gotten by armor skills (only applicable for conditional ones, ie )
   };
 
   //* Hitzone values of the part being hit (100 = 1:1)
@@ -63,7 +65,8 @@ namespace mhoMath
            pct(b.core_passive_pct) +
            pct(b.buddy_dmg_pct) +
            pct(b.move_bonus_pct) +
-           apex_bonus(b.apx_lvl);
+           apex_bonus(b.apx_lvl) +
+           pct(b.armor_dmg_pct);
   }
 
   //* Which hit to compute: no crit, a guaranteed crit, or the average weighted by affinity
@@ -108,7 +111,7 @@ namespace mhoMath
                                  CritMode mode = CritMode::Average)
   {
     //* buddy core passive and visage core elemental buff are elemental buffs, so they only apply here
-    return elem * crit_mult(mode, aff, crit_dmg_pct) * (ext_buffs(b) + pct(elem_pct) + pct(b.buddy_core_pct) + pct(b.visage_core_elem_pct)) * pct(hzv_elem);
+    return elem * crit_mult(mode, aff, crit_dmg_pct) * (ext_buffs(b) + pct(elem_pct) + pct(b.buddy_core_pct) + pct(b.visage_core_elem_pct) + pct(b.armor_elem_pct)) * pct(hzv_elem);
   }
 
   constexpr double SPIRIT_GAUGE_MULT[] = {1.00, 1.05, 1.10, 1.20};
