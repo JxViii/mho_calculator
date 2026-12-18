@@ -11,14 +11,16 @@
 namespace armor_skills
 {
   inline const std::vector<ArmorSkill> ALL = {
-    ArmorSkill("Elemental Dmg Up (vs Radiants)", {{0,8},{0,15},{0,23},{0,30},{0,40},{0,50},{0,70}},
+    ArmorSkill("Elemental Dmg Up", {{0,8},{0,15},{0,23},{0,30},{0,40},{0,50},{0,70}},
                 "Increases elemental damage by against Radiants"),
+    ArmorSkill("Flawless", {{3,0},{6,0},{9,0}},""),
     ArmorSkill("Desperation", {{23,0}}, "Radiant Black Diablos Set"),
     ArmorSkill("Radiant Power Surge", {{9,0}}, "Radiant Black Diablos Set"),
     ArmorSkill("Unshaken Resolve", {{3,0},{6,0},{12,0}}, "Radiant Pink Rathian Set"),
     ArmorSkill("Radiant Frenzy", {{10,0}}, "Radiant Pink Rathian Set"),
-    ArmorSkill("Charge Power Shot", {{5,0},{9,0},{14,0},{19,0},{24,0},{29,0},{37,0}},""),
+    ArmorSkill("Charge Power Shot", {{5,0},{9,0},{14,0},{19,0},{24,0},{29,0},{37,0}},"Bow only"),
     ArmorSkill("Capacity Boost", {{4,0},{8,0},{12,0},{16,0},{20,0},{24,0},{31,0}},""),
+  
     //TODO: Add more armor skills here as needed
   };
 

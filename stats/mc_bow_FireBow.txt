@@ -3,9 +3,9 @@
 # Stats you leave out count as 0.
 
 attack = 1437
-elemental_attack = 700
-affinity = 37         # %
+elemental_attack = 1098
+affinity = 52        # %
 elemental_crit = 1   # elemental crit damage %
-elemental_pct = 9    # elemental damage %
-food_pct = 10            # food damage %
-apex_level = 12
+elemental_pct = 28   # elemental damage %
+food_pct = 0            # food damage %
+apex_level = 17
