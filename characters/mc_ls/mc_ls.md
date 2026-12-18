@@ -59,7 +59,7 @@ From the Spirit Thrust skill info:
 
 - It needs at least 1 gauge level.
 - The thrust sends him airborne on hit into a downward slash (Spirit Helm Breaker) that consumes 1 level and deals rupture damage. The game lists three Helm Breaker ruptures (I, II, III); pick the one you actually get. Each one consumes a level in the calculator. Which one you get probably depends on the gauge level, but that isn't confirmed.
-- Tapping again consumes 1 level for a forward thrust (Spirit Armor Cleave) whose rupture deals the damage. The level is consumed on the Armor Cleave hit, so its Rupture uses the lower gauge.
+- Tapping again consumes 1 level for a forward thrust (Spirit Armor Cleave) whose rupture deals the damage. The level is consumed on the Armor Cleave hit, so its Rupture uses the lower gauge. (insane work CAPCOM)
 - The start of the action parries; a successful parry raises the gauge 1 level (Spirit Armor Parry, 0 damage). Iai Spirit Parry works the same for Iai Spirit Slash.
 - On hit, the gauge rises automatically for a set duration. **This is not modelled.**
 

@@ -22,7 +22,7 @@ You need `g++` with C++17 support. The Makefile picks up every `.cpp` in the pro
 ### Using the menu
 
 1. **Choose a character**: Midori, Mc_bow or MC LS.
-2. **Load or enter your stats**: pick a stats file from `stats/` (see [Stats files](#stats-files)) or press `M` to type them by hand. The stats are Physical Attack, Elemental Attack, Affinity, Elemental Crit Damage, Elemental %, Food buff % and Apex Traveler level. When typing them, press Enter to keep the value shown in `[brackets]`.
+2. **Load or enter your stats**: pick a stats file from `stats/` (see [Stats files](#stats-files)) or press `M` to type them by hand. The stats are Physical Attack, Elemental Attack, Affinity, Elemental Crit Damage, Elemental %, Physical %, Food buff % and Apex Traveler level. When typing them, press Enter to keep the value shown in `[brackets]`.
 3. **Choose a buddy** and its tier (1 to 3), or `N` for no buddy.
 4. **Choose a visage**, or `N` for no visage. A loadout has one visage, and only the character's own visages are listed.
 5. **Enter hitzone values** (HZV) for the weapon and the element. `100` means 1:1.
@@ -40,6 +40,7 @@ elemental_attack = 1118
 affinity = 69.8         # %
 elemental_crit = 11.7   # elemental crit damage %
 elemental_pct = 51.6    # elemental damage %
+physical_pct = 0        # physical damage %, e.g. from visage substats
 food_pct = 0            # food damage %
 apex_level = 6
 ```
@@ -81,7 +82,7 @@ Each hit is calculated as:
 damage = (physical + elemental) × MV% × 0.4 × Elemental Specialization × Spirit Gauge
                                                 (character-specific, 1 if the character has none)
 
-physical  = Physical Attack  × Crit × (1 + Dmg% + Visage phys% + Visage core phys)                        × HZV weapon / 100
+physical  = Physical Attack  × Crit × (1 + Dmg% + Physical% + Visage core phys)                           × HZV weapon / 100
 elemental = Elemental Attack × Crit × (1 + Dmg% + Elemental% + Buddy core passive + Visage core elem) × HZV element / 100
 ```
 
@@ -91,7 +92,8 @@ elemental = Elemental Attack × Crit × (1 + Dmg% + Elemental% + Buddy core pass
   - The physical part only uses the base +25%, since physical crit damage isn't tracked yet.
   - The elemental part adds your Elemental Crit Damage.
 - **Dmg%** = Food buff + Core Passive + Apex Traveler bonus + Buddy damage buff + Skill Boost (on skills and basic attacks)
-- **Affinity, Elemental Crit Damage and Elemental %** already include the buddy's and visage's buffs (see below).
+- **Physical %** (`physical_pct` in the stats file) only boosts the physical part, and **Elemental %** only the elemental part.
+- **Affinity, Elemental Crit Damage, Elemental % and Physical %** already include the buddy's and visage's buffs (see below).
 
 ---
 
@@ -124,8 +126,8 @@ elemental = Elemental Attack × Crit × (1 + Dmg% + Elemental% + Buddy core pass
     > **Not confirmed.** We assume these count as the character's own stats. That means they also feed into stat-based effects such as the character's core passive. For example, a buddy's Affinity also raises Midori's Affinity → damage conversion. If the game applies them separately, these results will be slightly too high.
 - **Visage buffs** (one visage per loadout):
   - **Core elemental buff**: only boosts the elemental part (added next to Elemental %).
-  - **Core physical buff** and **Physical damage %**: only boost the physical part.
-  - **Affinity and Elemental Damage %**: added straight to the character's stats.
+  - **Core physical buff**: only boosts the physical part.
+  - **Affinity, Elemental Damage % and Physical Damage %**: added straight to the character's stats.
     > **Not confirmed**, same as buddies. We assume these count as the character's own stats, so they also feed into stat-based effects such as Midori's Affinity → damage conversion.
   - **Cost** doesn't change damage. It's only shown so you can compare visages.
 

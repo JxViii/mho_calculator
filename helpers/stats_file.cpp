@@ -100,6 +100,8 @@ namespace statsFile
         ok = parse(val, f, 0.0f, FMAX) && (s.setElemCrit(f), true);
       else if (key == "elemental_pct")
         ok = parse(val, f, -FMAX, FMAX) && (s.setElemPercentage(f), true);
+      else if (key == "physical_pct")
+        ok = parse(val, f, -FMAX, FMAX) && (s.setPhysPercentage(f), true);
       else if (key == "food_pct")
         ok = parse(val, i, 0, IMAX) && (s.setFoodDmgPercentage(i), true);
       else if (key == "apex_level")

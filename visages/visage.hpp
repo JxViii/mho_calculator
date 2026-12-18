@@ -13,6 +13,7 @@ class Visage
     float _elem_pct_buff;
     float _phy_pct_buff;
     float _aff_buff;
+    float _dmg_pct_buff;
     std::string _comment; //* optional note shown in the menu
 
   public:

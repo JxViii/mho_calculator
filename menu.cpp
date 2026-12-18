@@ -130,8 +130,6 @@ namespace
   };
 
   //* Spirit Gauge level (0 none, 1 white, 2 yellow, 3 red) and Midori's gauge drop stacks
-  //* A drop starts as pending: the next hit that deals damage activates it (without benefiting),
-  //* and only the hits after that one get the stack
   struct GaugeState
   {
     int level = 0;
@@ -151,7 +149,7 @@ namespace
     std::string attack;
     float mv;
     SkillType type;
-    GaugeState gauge; //* gauge when this hit landed (before its own change)
+    GaugeState gauge; //* gauge when this hit landed (before its own change) (MC LS DOESNT APPLY THIS RULE XDDDD)
     Damage dmg;
   };
 
@@ -266,6 +264,7 @@ namespace
               << " | Aff " << s.getAff() << "%"
               << " | Elem crit dmg " << s.getElemCrit() << "%"
               << " | Elem dmg " << s.getElemPercentage() << "%"
+              << " | Phys dmg " << s.getPhysPercentage() << "%"
               << " | Food " << s.getFoodDmgPercentage() << "%"
               << " | Apex " << s.getApxLevel() << "\n";
   }
@@ -376,11 +375,12 @@ namespace
     return s;
   }
 
-  //! Unconfirmed, same as buddies: the visage's aff and elem dmg add straight to the character's stats
+  //! Unconfirmed, same as buddies: the visage's aff, elem dmg and phys dmg add straight to the character's stats
   Stats withVisage(Stats s, const Visage &v)
   {
     s.setAff(s.getAff() + v.getAffBuff());
     s.setElemPercentage(s.getElemPercentage() + v.getElemPctBuff());
+    s.setPhysPercentage(s.getPhysPercentage() + v.getPhyPctBuff());
     return s;
   }
 
@@ -415,7 +415,7 @@ namespace
     buffs.core_passive_pct = c.core_passive;
     buffs.buddy_dmg_pct = c.buddy.getDmgBuff();
     buffs.buddy_core_pct = c.buddy.getCorePassive();
-    buffs.visage_phy_pct = c.visage->getPhyPctBuff();
+    buffs.phys_pct = s.getPhysPercentage(); //* already includes the visage's phys dmg%
     buffs.visage_core_phy_pct = c.visage->getCorePhyBuff();
     buffs.visage_core_elem_pct = c.visage->getCoreElemBuff();
     buffs.move_bonus_pct = c.character->moveBonus(type);
@@ -472,6 +472,7 @@ namespace
     s.setAff(readNumber<float>("Affinity % (25 = 25%)", cur(&Stats::getAff), -100.0f, 100.0f));
     s.setElemCrit(readNumber<float>("Elemental crit damage % (0 = only base +25%)", cur(&Stats::getElemCrit), 0.0f));
     s.setElemPercentage(readNumber<float>("Elemental damage %", cur(&Stats::getElemPercentage)));
+    s.setPhysPercentage(readNumber<float>("Physical damage %", cur(&Stats::getPhysPercentage)));
     s.setFoodDmgPercentage(readNumber<int>("Food damage %", cur(&Stats::getFoodDmgPercentage), 0));
     s.setApxLevel(readNumber<int>("Apex level", cur(&Stats::getApxLevel), 0));
     return s;

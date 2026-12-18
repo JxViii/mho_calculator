@@ -9,6 +9,7 @@ private:
   float _aff;
   float _elem_crit_percentage;
   float _elem_percentage;
+  float _phys_percentage; //* physical dmg%, boosts the physical part only
   //! Outside Factors
   int _food_dmg_percentage;
   int _apx_level; //* Apex Traveler level, 0 = none (bonus in mhoMath::apex_bonus)
@@ -24,6 +25,7 @@ public:
   float getAff() const;
   float getElemCrit() const;
   float getElemPercentage() const;
+  float getPhysPercentage() const;
   int getFoodDmgPercentage() const;
   int getApxLevel() const;
 
@@ -33,6 +35,7 @@ public:
   void setAff(float aff);
   void setElemCrit(float elem_crit_percentage);
   void setElemPercentage(float elem_percentage);
+  void setPhysPercentage(float phys_percentage);
   void setFoodDmgPercentage(int food_dmg_percentage);
   void setApxLevel(int apx_level);
 };

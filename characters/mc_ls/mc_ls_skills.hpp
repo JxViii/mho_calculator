@@ -59,10 +59,10 @@ namespace mc_ls
   //* Helm Breaker Rupture I / II / III: pick the one you get (probably depends on the gauge level), each consumes 1 level
   inline const Skill SPIRIT_THRUST("Spirit Thrust", {
     // Spirit Helm Breaker - Sever
-    Attack("Spirit Thrust", 26.0f),
-    Attack("Spirit Helm Breaker - Rupture I", 133.0f, Gauge::Down),
-    Attack("Spirit Helm Breaker - Rupture II", 203.0f, Gauge::Down),
-    Attack("Spirit Helm Breaker - Rupture III", 315.0f, Gauge::Down),
+    Attack("Spirit Thrust", 26.0f, Gauge::Down),
+    Attack("Spirit Helm Breaker - Rupture I", 133.0f),
+    Attack("Spirit Helm Breaker - Rupture II", 203.0f),
+    Attack("Spirit Helm Breaker - Rupture III", 315.0f),
     Attack("Spirit Armor Cleave", 10.0f, Gauge::Down),
     Attack("Spirit Armor Parry", 0.0f, Gauge::Up), //* no damage, a successful parry raises the gauge 1 level
     Attack("Spirit Armor Cleave - Rupture", 259.0f),

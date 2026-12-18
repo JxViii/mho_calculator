@@ -7,7 +7,7 @@ namespace mhoMath
 {
   /*
   ! damage = (phys + elem) * MV * 0.4 * elem spec * weapon mod * global mult
-  ? phys = physAtk * crit * (1 + dmg% + visage phys buffs) * hzv_weapon / 100
+  ? phys = physAtk * crit * (1 + dmg% + phys dmg% + visage phys buffs) * hzv_weapon / 100
   ? elem = elemAtk * crit * (1 + dmg% + elem dmg% + elemental buffs) * hzv_elem / 100
   * crit: Normal = x1, Crit = x(1 + 0.25 + crit dmg), Average = weighted by affinity
   ! every *_pct value is a percentage (10 = 10%)
@@ -31,7 +31,7 @@ namespace mhoMath
     double core_passive_pct = 0.0;     //* character core passive, dmg bucket
     double buddy_dmg_pct = 0.0;        //* buddy dmg buff (external)
     double buddy_core_pct = 0.0;       //* buddy core passive, elemental only (like elem dmg%)
-    double visage_phy_pct = 0.0;       //* visage physical dmg%, physical only
+    double phys_pct = 0.0;             //* physical dmg% (stats + visage), physical only
     double visage_core_phy_pct = 0.0;  //* visage core physical buff, physical only
     double visage_core_elem_pct = 0.0; //* visage core elemental buff, elemental only
     double move_bonus_pct = 0.0;       //* engraving bonus for this kind of move (Skill Boost / ultimate), dmg bucket
@@ -103,8 +103,8 @@ namespace mhoMath
   constexpr double physical_atk(int ad, double aff, const Buffs &b, double crit_dmg_pct, int hzv_weapon,
                                 CritMode mode = CritMode::Average)
   {
-    //* visage physical buffs only apply here
-    return ad * crit_mult(mode, aff, crit_dmg_pct) * (ext_buffs(b) + pct(b.visage_phy_pct) + pct(b.visage_core_phy_pct)) * pct(hzv_weapon);
+    //* physical dmg% and visage physical buffs only apply here
+    return ad * crit_mult(mode, aff, crit_dmg_pct) * (ext_buffs(b) + pct(b.phys_pct) + pct(b.visage_core_phy_pct)) * pct(hzv_weapon);
   }
 
   constexpr double elemental_atk(int elem, double aff, double elem_pct, const Buffs &b, double crit_dmg_pct, int hzv_elem,
