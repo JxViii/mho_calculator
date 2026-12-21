@@ -4,6 +4,7 @@
 #include "armorSkills/armor_skills_list.hpp"
 #include "buddies/buddies.hpp"
 #include "characters/midori/midori.hpp"
+#include "characters/pyro/pyro.hpp"
 #include "characters/mc_bow/mc_bow.hpp"
 #include "characters/mc_ls/mc_ls.hpp"
 #include "helpers/damage.hpp"
@@ -68,6 +69,9 @@ namespace
     {Mc_ls::NAME, &Mc_ls::skills, &Mc_ls::visages, &Mc_ls::armorSets, [](const Stats &s) { return Mc_ls(s).getCorePassive(); },
      Mc_ls::ELEMENTAL_SPECIALIZATION, Mc_ls::SKILL_BOOST_PCT, Mc_ls::ULTIMATE_BONUS_PCT,
      Mc_ls::USES_SPIRIT_GAUGE, 0.0, 0},
+    {Pyro::NAME, &Pyro::skills, &Pyro::visages, &Pyro::armorSets, [](const Stats &s) { return Pyro(s).getCorePassive(); },
+     Pyro::ELEMENTAL_SPECIALIZATION, Pyro::SKILL_BOOST_PCT, Pyro::ULTIMATE_BONUS_PCT,
+     Pyro::USES_SPIRIT_GAUGE, 0.0, 0},
   };
 
   //* Chosen buddy and tier (no buddy = every buff 0)

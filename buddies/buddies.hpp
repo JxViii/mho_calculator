@@ -18,6 +18,10 @@ namespace buddies
           {2.0f, 0, 0, 0, 30.0f},  // Tier 1
           {3.5f, 0, 0, 0, 40.0f},  // Tier 2
           {5.0f, 0, 0, 0, 50.0f}), // Tier 3
+    Buddy("R Palico",
+          {0.6f, 0, 0, 0, 0.0f},  // Tier 1
+          {0.8f, 0, 0, 0, 0.0f},  // Tier 2
+          {1.0f, 0, 0, 0, 0.0f}), // Tier 3    
   };
 
   //* Looks up a buddy by name. Returns nullptr if there isn't one
