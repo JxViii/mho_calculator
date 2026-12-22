@@ -29,7 +29,7 @@ class Midori
     // Character info (same for every Midori, used by the menu)
     static constexpr const char *NAME = "Midori";
     static constexpr double ELEMENTAL_SPECIALIZATION = 1.35; //* x1.35 to the total damage of every attack (skills and basic attacks)
-    static constexpr double SKILL_BOOST_PCT = 3.6;
+    static constexpr double SKILL_BOOST_PCT = 5.4;
     static constexpr double ULTIMATE_BONUS_PCT = 0.0;
     static constexpr bool USES_SPIRIT_GAUGE = true;      //* white x1.05, yellow x1.10, red x1.20
     static constexpr double GAUGE_DROP_BONUS_PCT = 5.0;  //* +5% dmg each time the gauge drops a level

@@ -4,12 +4,39 @@
 #include <string>
 #include <vector>
 
-//* What an attack does to the Spirit Gauge after it hits (Midori)
 enum class Gauge
 {
-  None, //* doesn't change it
+  None,
   Up,   //* raises it one level (none -> white -> yellow -> red)
   Down  //* lowers it one level
+};
+
+//* Just the types of damage you can deal
+enum class DmgType
+{
+  Default,
+  Rupture,
+  Combo,
+  Charged,
+  Piercing,
+  Shield,
+  Airborne,
+  Ferocity,
+  Coating,
+  Buff,
+  Debuff,
+  Supression,
+  Parry,
+  Seathe,
+  Haze
+};
+
+//* Skill types
+enum class SkillType
+{
+  Basic,   //* basic attacks, evades... (The game counts them as skills too???)
+  Skill,   //* Skill 1, 2, 3
+  Ultimate
 };
 
 class Attack
@@ -19,25 +46,19 @@ private:
   float _mv;
   float _buff;
   Gauge _gauge;
+  std::vector<DmgType> _types;
 
 public:
-  // gauge y _buff son opcionales
-  Attack(const std::string &name, float mv, Gauge gauge = Gauge::None, float buff = 0.0f);
+  Attack(const std::string &name, float mv, const std::vector<DmgType> &types = {DmgType::Default}, Gauge gauge = Gauge::None, float buff = 0.0f);
+  Attack(const std::string &name, float mv, Gauge gauge, float buff = 0.0f);
 
   // Getters
   const std::string &getName() const;
   float getMv() const;
   float getBuff() const;
   Gauge getGauge() const;
-};
-
-//* What kind of move a Skill is: engraving bonuses depend on it
-//* (e.g. Skill Boost only boosts Skill, the ultimate engraving only boosts Ultimate)
-enum class SkillType
-{
-  Basic,   //* basic attacks, evades...
-  Skill,   //* Skill 1, 2, 3
-  Ultimate
+  const std::vector<DmgType> &getTypes() const;
+  bool hasType(DmgType type) const;
 };
 
 class Skill
