@@ -3,10 +3,11 @@
 #include "armorSkills/armor_set.hpp"
 #include "armorSkills/armor_skills_list.hpp"
 #include "buddies/buddies.hpp"
-#include "characters/midori/midori.hpp"
-#include "characters/mc_bow/mc_bow.hpp"
-#include "characters/mc_ls/mc_ls.hpp"
-#include "helpers/damage.hpp"
+#include "characters/long_sword/midori/midori.hpp"
+#include "characters/bow/mc_bow/mc_bow.hpp"
+#include "characters/long_sword/mc_ls/mc_ls.hpp"
+#include "helpers/buff.hpp"
+#include "helpers/new_damage.hpp"
 #include "helpers/skill.hpp"
 #include "helpers/stats.hpp"
 #include "helpers/stats_file.hpp"
@@ -30,45 +31,12 @@ namespace
 
   // ---------- Data ----------
 
-  struct Character
-  {
-    std::string name;
-    const std::vector<Skill> &(*skills)();
-    const std::vector<Visage> &(*visages)(); //* the only visages this character can choose and compare
-    const std::vector<ArmorSet> &(*armor_sets)(); //* the armor sets this character can preload
-    float (*corePassive)(const Stats &); //* dmg% bonus from the character's core passive
-    double elemental_specialization;     //* multiplier to the total damage of every attack (1.0 = none)
-    double skill_boost_pct;              //* dmg% for SkillType::Skill moves (Skill Boost engraving)
-    double ultimate_bonus_pct;           //* dmg% for SkillType::Ultimate moves (ultimate engraving)
-    bool uses_spirit_gauge;              //* weapon modifier from the Spirit Gauge level
-    double gauge_drop_bonus_pct;         //* Midori only: global multiplier % per stack, gained each time the gauge drops
-    int gauge_drop_max_stacks;           //* Midori only (0 = the character doesn't have it)
-
-    bool hasGaugeDrop() const { return gauge_drop_max_stacks > 0; }
-
-    //* Engraving dmg% that applies to this kind of move
-    double moveBonus(SkillType type) const
-    {
-      if (type == SkillType::Skill)
-        return skill_boost_pct;
-      if (type == SkillType::Ultimate)
-        return ultimate_bonus_pct;
-      return 0.0;
-    }
-  };
-
-  //! Add new characters here
-  const std::vector<Character> CHARACTERS = {
-    {Midori::NAME, &Midori::skills, &Midori::visages, &Midori::armorSets, [](const Stats &s) { return Midori(s).getCorePassive(); },
-     Midori::ELEMENTAL_SPECIALIZATION, Midori::SKILL_BOOST_PCT, Midori::ULTIMATE_BONUS_PCT,
-     Midori::USES_SPIRIT_GAUGE, Midori::GAUGE_DROP_BONUS_PCT, Midori::GAUGE_DROP_MAX_STACKS},
-    {Mc_bow::NAME, &Mc_bow::skills, &Mc_bow::visages, &Mc_bow::armorSets, [](const Stats &s) { return Mc_bow(s).getCorePassive(); },
-     Mc_bow::ELEMENTAL_SPECIALIZATION, Mc_bow::SKILL_BOOST_PCT, Mc_bow::ULTIMATE_BONUS_PCT,
-     Mc_bow::USES_SPIRIT_GAUGE, 0.0, 0},
-    {Mc_ls::NAME, &Mc_ls::skills, &Mc_ls::visages, &Mc_ls::armorSets, [](const Stats &s) { return Mc_ls(s).getCorePassive(); },
-     Mc_ls::ELEMENTAL_SPECIALIZATION, Mc_ls::SKILL_BOOST_PCT, Mc_ls::ULTIMATE_BONUS_PCT,
-     Mc_ls::USES_SPIRIT_GAUGE, 0.0, 0},
-  };
+  //! Add new characters here: one object per character, alive for the whole program
+  //* Everything about a character (data, weapon mechanic, exclusive trait) is in its own class (characters/)
+  Midori midori;
+  Mc_bow mc_bow;
+  Mc_ls mc_ls;
+  const std::vector<Character *> CHARACTERS = {&midori, &mc_bow, &mc_ls};
 
   //* Chosen buddy and tier (no buddy = every buff 0)
   struct BuddyChoice
@@ -129,28 +97,12 @@ namespace
     }
   };
 
-  //* Spirit Gauge level (0 none, 1 white, 2 yellow, 3 red) and Midori's gauge drop stacks
-  struct GaugeState
-  {
-    int level = 0;
-    int stacks = 0;  //* active stacks, these boost the damage
-    int pending = 0; //* drops waiting for a damaging hit to activate them
-  };
-
-  const char *gaugeName(int level)
-  {
-    static const char *names[] = {"none", "white", "yellow", "red"};
-    return names[std::clamp(level, 0, mhoMath::SPIRIT_GAUGE_MAX)];
-  }
-
+  //* One attack added to a combo. The pointers point into the character's skill lists (they live for the whole program)
   struct Hit
   {
-    std::string skill;
-    std::string attack;
-    float mv;
-    SkillType type;
-    GaugeState gauge; //* gauge when this hit landed (before its own change) (MC LS DOESNT APPLY THIS RULE XDDDD)
-    Damage dmg;
+    const Skill *skill;
+    const Attack *attack;
+    Damage dmg; //* filled by replay()
   };
 
   struct Combo
@@ -350,9 +302,9 @@ namespace
       const Hit &h = hits[i];
       std::cout << "  " << std::left
                 << std::setw(4) << i + 1
-                << std::setw(20) << h.skill
-                << std::setw(36) << h.attack
-                << std::right << std::setw(8) << h.mv;
+                << std::setw(20) << h.skill->getName()
+                << std::setw(36) << h.attack->getName()
+                << std::right << std::setw(8) << h.attack->getMv();
       printDamage(h.dmg);
       std::cout << "\n";
     }
@@ -360,13 +312,13 @@ namespace
     std::cout << "  " << std::string(101, '-') << "\n";
     std::cout << "  " << std::left << std::setw(62) << "TOTAL";
     printDamage(total);
-    std::cout << "\n" << std::defaultfloat << std::setprecision(6);
+    std::cout << "\n"
+              << std::defaultfloat << std::setprecision(6);
   }
 
   // ---------- Damage ----------
 
-  //! Unconfirmed: we assume the buddy's aff, elem dmg and elem crit add straight to the character's
-  //! stats, so they also count for things like the core passive (e.g. Midori's aff -> dmg conversion)
+  //! We assume the buddys aff, elem dmg and elem crit add straight to the character's stats
   Stats withBuddy(Stats s, const BuddyTier &b)
   {
     s.setAff(s.getAff() + b.getAffBuff());
@@ -375,7 +327,8 @@ namespace
     return s;
   }
 
-  //! Unconfirmed, same as buddies: the visage's aff, elem dmg and phys dmg add straight to the character's stats
+  //! The visage's aff, elem dmg and phys dmg add straight to the character's stats
+  //? This takes into account physical dmg% is the only hidden one?
   Stats withVisage(Stats s, const Visage &v)
   {
     s.setAff(s.getAff() + v.getAffBuff());
@@ -385,6 +338,7 @@ namespace
   }
 
   //* Everything needed to compute a hit, with the buddy and visage already applied
+  //* CALC
   struct Calc
   {
     Stats stats; //* character stats + buddy + visage
@@ -392,65 +346,90 @@ namespace
     const Visage *visage;
     mhoMath::Hzv hzv;
     float core_passive;
-    double elemental_specialization;
-    const Character *character;
+    Character *character; //* not const: replay() changes its state (gauge, stacks...)
     ArmorSetup armor;
   };
 
-  Calc makeCalc(const Character &character, const Stats &base_stats, const BuddyChoice &buddy,
+  Calc makeCalc(Character &character, const Stats &base_stats, const BuddyChoice &buddy,
                 const Visage &visage, const mhoMath::Hzv &hzv, const ArmorSetup &armor)
   {
-    Calc c{withVisage(withBuddy(base_stats, buddy.buffs()), visage), buddy.buffs(), &visage, hzv, 0.0f,
-           character.elemental_specialization, &character, armor};
+    Calc c{
+        withVisage(withBuddy(base_stats, buddy.buffs()), visage),
+        buddy.buffs(), &visage, hzv, 0.0f, &character, armor};
     c.core_passive = character.corePassive(c.stats); //* uses the stats with buddy + visage
     return c;
   }
 
-  Damage attackDamage(const Calc &c, float mv, SkillType type, const GaugeState &g = {})
+  //* Buffs that are the same for every hit of the combo: stats, buddy, visage, armor
+  std::vector<Buff> baseBuffs(const Calc &c)
   {
     const Stats &s = c.stats;
-    mhoMath::Buffs buffs;
-    buffs.food_pct = s.getFoodDmgPercentage();
-    buffs.apx_lvl = s.getApxLevel();
-    buffs.core_passive_pct = c.core_passive;
-    buffs.buddy_dmg_pct = c.buddy.getDmgBuff();
-    buffs.buddy_core_pct = c.buddy.getCorePassive();
-    buffs.phys_pct = s.getPhysPercentage(); //* already includes the visage's phys dmg%
-    buffs.visage_core_phy_pct = c.visage->getCorePhyBuff();
-    buffs.visage_core_elem_pct = c.visage->getCoreElemBuff();
-    buffs.move_bonus_pct = c.character->moveBonus(type);
-    buffs.armor_dmg_pct = c.armor.dmgPct();
-    buffs.armor_elem_pct = c.armor.elemPct();
-    if (c.character->uses_spirit_gauge)
-      buffs.gauge_stack_pct = c.character->gauge_drop_bonus_pct * g.stacks;
-    const double weapon_mod = c.character->uses_spirit_gauge ? mhoMath::spirit_gauge_mult(g.level) : 1.0;
-    const double global_mult = mhoMath::gauge_drop_mult(buffs.gauge_stack_pct);
+    return {
+        //* External: dmg% bucket, both parts
+        Buff(s.getFoodDmgPercentage(), BuffType::External),
+        Buff(mhoMath::apex_bonus(s.getApxLevel()) * 100, BuffType::External), //* apex level -> %
+        Buff(c.core_passive, BuffType::External),
+        Buff(c.buddy.getDmgBuff(), BuffType::External),
+        Buff(c.armor.dmgPct(), BuffType::External),
 
-    auto hit = [&](mhoMath::CritMode mode) {
+        //* Physical: physical part only
+        Buff(s.getPhysPercentage(), BuffType::Physical), //* already includes the visage's phys dmg%
+        Buff(c.visage->getCorePhyBuff(), BuffType::Physical),
+
+        //* Elemental: elemental part only
+        Buff(s.getElemPercentage(), BuffType::Elemental), //* already includes the buddy's and visage's elem dmg%
+        Buff(c.buddy.getCorePassive(), BuffType::Elemental),
+        Buff(c.visage->getCoreElemBuff(), BuffType::Elemental),
+        Buff(c.armor.elemPct(), BuffType::Elemental),
+    };
+  }
+
+  //* Damage of one attack with the character's CURRENT state (gauge, stacks...). Doesn't change the state
+  Damage attackDamage(const Calc &c, const Skill &skill, const Attack &attack)
+  {
+    std::vector<Buff> list = baseBuffs(c);
+    c.character->addHitBuffs(attack, skill.getType(), list); //* elem spec, Skill Boost, weapon, exclusive trait
+    const BuffSet buffs(list);
+
+    const Stats &s = c.stats;
+    auto hit = [&](mhoMath::CritMode mode)
+    {
       const double phys = mhoMath::physical_atk(s.getAd(), s.getAff(), buffs, PHYS_CRIT_DMG_PCT,
                                                 c.hzv.weapon, mode);
-      const double elem = mhoMath::elemental_atk(s.getElemAd(), s.getAff(), s.getElemPercentage(), buffs,
-                                                 s.getElemCrit(), c.hzv.elem, mode);
-      return mhoMath::skill_dmg(phys, elem, mv, c.elemental_specialization, weapon_mod, global_mult);
+      const double elem = mhoMath::elemental_atk(s.getElemAd(), s.getAff(), buffs, s.getElemCrit(),
+                                                 c.hzv.elem, mode);
+      return mhoMath::skill_dmg(phys, elem, attack.getMv(), buffs);
     };
 
     return {hit(mhoMath::CritMode::Normal), hit(mhoMath::CritMode::Crit), hit(mhoMath::CritMode::Average)};
   }
 
+  //* Plays the combo from the start: fills each hit's damage and leaves the character as it is after the last hit
+  //* Used to add a hit, to undo, and to compare visages, so the state is never saved anywhere else
+  void replay(const Calc &c, std::vector<Hit> &hits)
+  {
+    c.character->reset();
+    for (Hit &h : hits)
+    {
+      h.dmg = attackDamage(c, *h.skill, *h.attack); //* uses the state before this hit
+      c.character->nextHit(*h.attack);              //* then the hit changes it for the next ones
+    }
+  }
+
   // ---------- Steps ----------
 
   //* Returns the chosen character, or nullptr to go back
-  const Character *chooseCharacter()
+  Character *chooseCharacter()
   {
     title("Choose a character");
     for (std::size_t i = 0; i < CHARACTERS.size(); ++i)
-      std::cout << "  " << i + 1 << ") " << CHARACTERS[i].name << "\n";
+      std::cout << "  " << i + 1 << ") " << CHARACTERS[i]->name() << "\n";
     std::cout << "  B) Back\n";
 
     const int opt = readOption(static_cast<int>(CHARACTERS.size()), "B");
     if (opt < 0)
       return nullptr;
-    return &CHARACTERS[opt - 1];
+    return CHARACTERS[opt - 1];
   }
 
   //* Asks every stat. If `current` is given, Enter keeps the previous value
@@ -460,7 +439,8 @@ namespace
     if (current)
       std::cout << "  (Press Enter to keep the value in [brackets])\n";
 
-    auto cur = [&](auto getter) -> std::optional<decltype(((*current).*getter)())> {
+    auto cur = [&](auto getter) -> std::optional<decltype(((*current).*getter)())>
+    {
       if (current)
         return ((*current).*getter)();
       return std::nullopt;
@@ -531,7 +511,7 @@ namespace
   const Visage &chooseVisage(const Character &character)
   {
     const std::vector<Visage> &list = character.visages();
-    title(character.name + " - Choose a visage");
+    title(character.name() + " - Choose a visage");
     for (std::size_t i = 0; i < list.size(); ++i)
     {
       std::cout << "  " << i + 1 << ") " << list[i].getName() << " (cost " << list[i].getCost() << ")\n";
@@ -565,8 +545,8 @@ namespace
   //* Lets the user pick one of the character's armor sets. Returns nullptr to go back
   const ArmorSet *chooseArmorSet(const Character &character)
   {
-    const std::vector<ArmorSet> &sets = character.armor_sets();
-    title(character.name + " - Armor presets");
+    const std::vector<ArmorSet> &sets = character.armorSets();
+    title(character.name() + " - Armor presets");
     for (std::size_t i = 0; i < sets.size(); ++i)
     {
       std::cout << "  " << i + 1 << ") " << sets[i].getName() << "\n       ";
@@ -605,7 +585,7 @@ namespace
         if (!s.getComment().empty())
           std::cout << "       Note: " << s.getComment() << "\n";
       }
-      const bool has_sets = !character.armor_sets().empty();
+      const bool has_sets = !character.armorSets().empty();
       if (has_sets)
         std::cout << "  S) Load a preset (replaces the levels above)\n";
       std::cout << "  C) Clear all\n"
@@ -623,7 +603,7 @@ namespace
       }
       else
         levels[opt - 1] = readNumber<int>(list[opt - 1].getName() + " level (0 = off)", levels[opt - 1], 0,
-                                         list[opt - 1].maxLevel());
+                                          list[opt - 1].maxLevel());
     }
 
     ArmorSetup setup;
@@ -647,13 +627,12 @@ namespace
 
   //* Lets the user pick attacks one by one. Returns nothing if cancelled
   //* Every attack of every skill is listed (grouped by skill) and picked by its number
-  std::optional<std::vector<Hit>> buildCombo(const Character &character, const Stats &base_stats,
+  std::optional<std::vector<Hit>> buildCombo(Character &character, const Stats &base_stats,
                                              const BuddyChoice &buddy, const Visage &visage,
                                              const mhoMath::Hzv &hzv, const ArmorSetup &armor)
   {
     const std::vector<Skill> &skills = character.skills();
     const Calc calc = makeCalc(character, base_stats, buddy, visage, hzv, armor);
-    const float core_passive = calc.core_passive;
 
     //* Flat list: option number -> (skill, attack)
     struct Option
@@ -667,28 +646,7 @@ namespace
         options.push_back({&skill, &attack});
 
     std::vector<Hit> hits;
-    GaugeState gauge; //* current Spirit Gauge, changed by each hit
-
-    //* What an attack does to the gauge after it hits
-    //* 1) If it dealt damage, it activates the pending drops (they boost the hits after this one)
-    //* 2) Then its own gauge change: a drop becomes a new pending stack
-    auto applyGauge = [&](Gauge change, bool dealt_damage) {
-      if (!character.uses_spirit_gauge)
-        return;
-      if (dealt_damage)
-      {
-        gauge.stacks = std::min(gauge.stacks + gauge.pending, character.gauge_drop_max_stacks);
-        gauge.pending = 0;
-      }
-      if (change == Gauge::Up)
-        gauge.level = std::min(gauge.level + 1, mhoMath::SPIRIT_GAUGE_MAX);
-      else if (change == Gauge::Down && gauge.level > 0)
-      {
-        --gauge.level;
-        if (character.hasGaugeDrop())
-          gauge.pending = std::min(gauge.pending + 1, character.gauge_drop_max_stacks);
-      }
-    };
+    replay(calc, hits); //* empty combo: just resets the character (gauge, stacks...)
 
     while (true)
     {
@@ -696,30 +654,20 @@ namespace
       for (const Hit &h : hits)
         total += h.dmg;
 
-      title(character.name + " - Build combo");
+      title(character.name() + " - Build combo");
       printBuddy(buddy);
       printVisage(visage);
       printArmor(armor);
-      std::cout << "  Core passive: +" << core_passive << "% dmg"
-                << " | Elemental specialization: x" << calc.elemental_specialization << "\n"
-                << "  Skill Boost: +" << character.skill_boost_pct << "% (skills)"
-                << " | Ultimate: +" << character.ultimate_bonus_pct << "% (ultimate)\n";
+      std::cout << "  Core passive: +" << calc.core_passive << "% dmg"
+                << " | Elemental specialization: x" << character.elemSpec() << "\n"
+                << "  Skill Boost: +" << character.skillBoost() << "% (skills)"
+                << " | Ultimate: +" << character.ultBonus() << "% (ultimate)\n";
       printHzv(hzv);
-      if (character.uses_spirit_gauge)
-      {
-        std::cout << "  Spirit Gauge: " << gaugeName(gauge.level) << " (x" << mhoMath::spirit_gauge_mult(gauge.level) << ")";
-        if (character.hasGaugeDrop())
-        {
-          const double stack_pct = character.gauge_drop_bonus_pct * gauge.stacks;
-          std::cout << " | Gauge drop stacks: " << gauge.stacks << "/" << character.gauge_drop_max_stacks
-                    << " (x" << mhoMath::gauge_drop_mult(stack_pct) << " global)";
-          if (gauge.pending > 0)
-            std::cout << " +" << gauge.pending << " pending";
-        }
-        std::cout << "\n";
-      }
+      const std::string status = character.status(); //* weapon + exclusive trait, empty if they have none
+      if (!status.empty())
+        std::cout << "  " << status << "\n";
 
-      // Attacks grouped by skill, numbered across all skills
+      //* Attacks grouped by skill, numbered across all skills. Each one shows its damage if you hit it NOW
       std::cout << std::fixed << std::setprecision(1);
       std::cout << "\n  " << std::string(49, ' ');
       printDamageHeader();
@@ -733,7 +681,7 @@ namespace
           ++n;
           std::cout << "  " << std::setw(3) << n << ") " << std::left << std::setw(36)
                     << attack.getName() << std::right << std::setw(7) << attack.getMv() << "%";
-          printDamage(attackDamage(calc, attack.getMv(), skill.getType(), gauge));
+          printDamage(attackDamage(calc, skill, attack));
           if (attack.getGauge() != Gauge::None)
             std::cout << (attack.getGauge() == Gauge::Up ? "  gauge +1" : "  gauge -1");
           std::cout << "\n";
@@ -746,29 +694,14 @@ namespace
       else
       {
         for (std::size_t i = 0; i < hits.size(); ++i)
-          std::cout << (i ? " -> " : "") << hits[i].attack;
+          std::cout << (i ? " -> " : "") << hits[i].attack->getName();
         std::cout << "\n  Hits: " << hits.size() << " | Running total: normal " << total.normal
                   << " | crit " << total.crit << " | average " << total.avg << "\n";
       }
       std::cout << std::defaultfloat << std::setprecision(6);
 
-      std::cout << "\n  Pick an attack number, or:  F) Finish   U) Undo last hit   C) Cancel combo";
-      if (character.uses_spirit_gauge)
-        std::cout << "   G) Set Spirit Gauge";
-      std::cout << "\n";
-      const int opt = readOption(static_cast<int>(options.size()), character.uses_spirit_gauge ? "FUCG" : "FUC");
-
-      if (opt == -'G')
-      {
-        gauge.level = readNumber<int>("Spirit Gauge level (0 none, 1 white, 2 yellow, 3 red)", gauge.level, 0,
-                                      mhoMath::SPIRIT_GAUGE_MAX);
-        if (character.hasGaugeDrop())
-        {
-          gauge.stacks = readNumber<int>("Gauge drop stacks (active)", gauge.stacks, 0, character.gauge_drop_max_stacks);
-          gauge.pending = readNumber<int>("Pending gauge drops", gauge.pending, 0, character.gauge_drop_max_stacks);
-        }
-        continue;
-      }
+      std::cout << "\n  Pick an attack number, or:  F) Finish   U) Undo last hit   C) Cancel combo\n";
+      const int opt = readOption(static_cast<int>(options.size()), "FUC");
 
       if (opt == -'F')
       {
@@ -785,9 +718,9 @@ namespace
           std::cout << "  Nothing to undo.\n";
         else
         {
-          std::cout << "  Removed: " << hits.back().attack << "\n";
-          gauge = hits.back().gauge; //* back to the gauge before that hit
+          std::cout << "  Removed: " << hits.back().attack->getName() << "\n";
           hits.pop_back();
+          replay(calc, hits); //* back to the state before that hit
         }
         continue;
       }
@@ -795,9 +728,9 @@ namespace
         return std::nullopt;
 
       const Option &o = options[opt - 1];
-      const Damage dmg = attackDamage(calc, o.attack->getMv(), o.skill->getType(), gauge);
-      hits.push_back({o.skill->getName(), o.attack->getName(), o.attack->getMv(), o.skill->getType(), gauge, dmg});
-      applyGauge(o.attack->getGauge(), o.attack->getMv() > 0); //* the hit uses the gauge it landed with, then changes it
+      hits.push_back({o.skill, o.attack, {}});
+      replay(calc, hits); //* computes the new hit with the current state, then applies its changes
+      const Damage &dmg = hits.back().dmg;
       std::cout << "  + " << o.attack->getName() << std::fixed << std::setprecision(1)
                 << ": normal " << dmg.normal << " | crit " << dmg.crit << " | average " << dmg.avg
                 << std::defaultfloat << std::setprecision(6) << "\n";
@@ -827,7 +760,7 @@ namespace
   }
 
   //* Recomputes the same combo with no visage and with each of the character's visages, best first
-  void compareVisages(const Character &character, const Stats &stats, const BuddyChoice &buddy,
+  void compareVisages(Character &character, const Stats &stats, const BuddyChoice &buddy,
                       const Visage &current, const mhoMath::Hzv &hzv, const ArmorSetup &armor,
                       const std::vector<Hit> &hits)
   {
@@ -846,14 +779,17 @@ namespace
     for (const Visage *v : options)
     {
       const Calc calc = makeCalc(character, stats, buddy, *v, hzv, armor);
+      std::vector<Hit> replayed = hits;
+      replay(calc, replayed); //* same attacks, played again with this visage
       double total = 0.0;
-      for (const Hit &h : hits)
-        total += attackDamage(calc, h.mv, h.type, h.gauge).avg; //* compare by average damage
+      for (const Hit &h : replayed)
+        total += h.dmg.avg; //* compare by average damage
       rows.push_back({v, total});
       if (v == &current)
         current_total = total;
     }
-    std::sort(rows.begin(), rows.end(), [](const Row &a, const Row &b) { return a.total > b.total; });
+    std::sort(rows.begin(), rows.end(), [](const Row &a, const Row &b)
+              { return a.total > b.total; });
 
     title("Compare visages (last combo)");
     std::cout << "  Same stats, buddy, armor skills, hitzones and attacks. * = current visage\n\n";
@@ -880,11 +816,11 @@ namespace
   //* `preset`: stats loaded from the command line, used instead of asking
   void newLoadout(std::vector<Combo> &combos, const std::optional<Stats> &preset)
   {
-    const Character *character = chooseCharacter();
+    Character *character = chooseCharacter();
     if (!character)
       return;
 
-    Stats stats = preset ? *preset : getStats(character->name);
+    Stats stats = preset ? *preset : getStats(character->name());
     BuddyChoice buddy = chooseBuddy();
     const Visage *visage = &chooseVisage(*character);
     ArmorSetup armor = chooseArmor(*character);
@@ -897,7 +833,7 @@ namespace
 
       if (hits)
       {
-        Combo combo{"", character->name, stats, buddy, visage, hzv, *hits, armor};
+        Combo combo{"", character->name(), stats, buddy, visage, hzv, *hits, armor};
         last_hits = *hits;
 
         title("Combo result");
@@ -935,7 +871,7 @@ namespace
 
         const int opt = readOption(7, "B");
         if (opt == 2)
-          stats = getStats(character->name, stats);
+          stats = getStats(character->name(), stats);
         else if (opt == 3)
           buddy = chooseBuddy();
         else if (opt == 4)

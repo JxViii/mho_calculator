@@ -2,6 +2,7 @@
 #define DAMAGE_HPP
 
 #include <algorithm>
+#include "buff.hpp"
 
 namespace mhoMath
 {
@@ -27,17 +28,18 @@ namespace mhoMath
   struct Buffs
   {
     double food_pct = 0.0;
-    int apx_lvl = 0;                   //* Apex Traveler level (0 = none)
-    double core_passive_pct = 0.0;     //* character core passive, dmg bucket
-    double buddy_dmg_pct = 0.0;        //* buddy dmg buff (external)
-    double buddy_core_pct = 0.0;       //* buddy core passive, elemental only (like elem dmg%)
+    int apx_lvl = 0;               //* Apex Traveler level (0 = none)
+    double core_passive_pct = 0.0; //* character core passive, dmg bucket
+    double buddy_dmg_pct = 0.0;    //* buddy dmg buff (external)
+    double buddy_core_pct = 0.0;   //* buddy core passive, elemental only (like elem dmg%)
+    //? Look at whatever this meant
     double phys_pct = 0.0;             //* physical dmg% (stats + visage), physical only
     double visage_core_phy_pct = 0.0;  //* visage core physical buff, physical only
     double visage_core_elem_pct = 0.0; //* visage core elemental buff, elemental only
     double move_bonus_pct = 0.0;       //* engraving bonus for this kind of move (Skill Boost / ultimate), dmg bucket
     double gauge_stack_pct = 0.0;      //* Midori only: +5% per gauge level lost (max 3 stacks), global multiplier
     double armor_dmg_pct = 0.0;        //* Sum of dmg% gotten by armor skills
-    double armor_elem_pct = 0.0;       //* Sum of elem dmg% gotten by armor skills (only applicable for conditional ones, ie )
+    double armor_elem_pct = 0.0;       //* Sum of elem dmg% gotten by armor skills (only applicable for conditional ones)
   };
 
   //* Hitzone values of the part being hit (100 = 1:1)
@@ -107,8 +109,7 @@ namespace mhoMath
     return ad * crit_mult(mode, aff, crit_dmg_pct) * (ext_buffs(b) + pct(b.phys_pct) + pct(b.visage_core_phy_pct)) * pct(hzv_weapon);
   }
 
-  constexpr double elemental_atk(int elem, double aff, double elem_pct, const Buffs &b, double crit_dmg_pct, int hzv_elem,
-                                 CritMode mode = CritMode::Average)
+  constexpr double elemental_atk(int elem, double aff, double elem_pct, const Buffs &b, double crit_dmg_pct, int hzv_elem, CritMode mode = CritMode::Average)
   {
     //* buddy core passive and visage core elemental buff are elemental buffs, so they only apply here
     return elem * crit_mult(mode, aff, crit_dmg_pct) * (ext_buffs(b) + pct(elem_pct) + pct(b.buddy_core_pct) + pct(b.visage_core_elem_pct) + pct(b.armor_elem_pct)) * pct(hzv_elem);
@@ -122,22 +123,22 @@ namespace mhoMath
     return SPIRIT_GAUGE_MULT[std::clamp(level, 0, SPIRIT_GAUGE_MAX)];
   }
 
-  //* Gauge drop stacks (Midori only): global multiplier on the whole hit, 1 + 5% per stack (e.g. 2 stacks = x1.10)
+  //* Gauge drop stacks (Midori only): global multiplier on the whole hit, 1 + 5% per stack
   constexpr double gauge_drop_mult(double stack_pct)
   {
     return 1 + pct(stack_pct);
   }
 
   //* Damage conversion factor: (phys + elem) * MV * 0.4
-  //* (Game8's tested MV / 2 split would be 0.5; 0.4 matches in-game damage better)
   constexpr double MV_FACTOR = 0.4;
 
   //* Each multiplier applies to the whole hit:
   //*   elem_spec   Elemental Specialization (1.0 = none, 1.35 = x1.35)
   //*   weapon_mod  Spirit Gauge (1.05 white, 1.10 yellow, 1.20 red)
   //*   global_mult Midori's gauge drop stacks (x1.05 per stack)
-  constexpr double skill_dmg(double phys, double elem, double mv, double elem_spec = 1.0, double weapon_mod = 1.0,
-                             double global_mult = 1.0)
+  //? I guess this structure still kinda works?
+  constexpr double skill_dmg(
+    double phys, double elem, double mv, double elem_spec = 1.0, double weapon_mod = 1.0,double global_mult = 1.0)
   {
     return (phys + elem) * pct(mv) * MV_FACTOR * elem_spec * weapon_mod * global_mult;
   }

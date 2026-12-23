@@ -1,7 +1,7 @@
 #ifndef MC_BOW_SKILLS_HPP
 #define MC_BOW_SKILLS_HPP
 
-#include "../../helpers/skill.hpp"
+#include "helpers/skill.hpp"
 
 #include <vector>
 

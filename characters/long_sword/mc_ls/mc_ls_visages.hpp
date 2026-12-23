@@ -1,7 +1,7 @@
 #ifndef MC_LS_VISAGES_HPP
 #define MC_LS_VISAGES_HPP
 
-#include "../../visages/visage.hpp"
+#include "visages/visage.hpp"
 
 #include <vector>
 

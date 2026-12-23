@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+//* Long Sword only
 enum class Gauge
 {
   None,

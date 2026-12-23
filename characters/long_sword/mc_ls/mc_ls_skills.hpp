@@ -1,7 +1,7 @@
 #ifndef MC_LS_SKILLS_HPP
 #define MC_LS_SKILLS_HPP
 
-#include "../../helpers/skill.hpp"
+#include "helpers/skill.hpp"
 
 #include <vector>
 

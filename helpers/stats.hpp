@@ -4,11 +4,14 @@
 class Stats
 {
 private:
+  //* Visible in game
   int _ad;
   int _elem_ad;
   float _aff;
   float _elem_crit_percentage;
   float _elem_percentage;
+
+  //* Hidden
   float _phys_percentage; //* physical dmg%, boosts the physical part only
   //! Outside Factors
   int _food_dmg_percentage;

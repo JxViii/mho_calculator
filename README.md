@@ -65,8 +65,8 @@ make run STATS=stats/midori.txt   # same, through make
 | `helpers/skill.cpp` / `skill.hpp` | `Attack` (name + motion value) and `Skill` (a group of attacks) |
 | `buddies/buddy.cpp` / `buddy.hpp` | `Buddy` (a name and 3 tiers) and `BuddyTier` (the buffs at one tier) |
 | `buddies/buddies.hpp` | Preloaded buddies with their buffs at each tier. **New buddies are added here** |
-| `characters/midori/` | Midori: her core passive (`midori.cpp`), her full moveset with motion values (`midori_skills.hpp`), the visages she can use (`midori_visages.hpp`) and how her mechanics work (`midori.md`). **New Midori visages are added there** |
-| `characters/mc_ls/` | MC LS (Fated Adventurer, Long Sword): same structure as Midori, with `mc_ls.md` explaining his mechanics |
+| `characters/long_sword/midori/` | Midori: her core passive (`midori.cpp`), her full moveset with motion values (`midori_skills.hpp`), the visages she can use (`midori_visages.hpp`) and how her mechanics work (`midori.md`). **New Midori visages are added there** |
+| `characters/long_sword/mc_ls/` | MC LS (Fated Adventurer, Long Sword): same structure as Midori, with `mc_ls.md` explaining his mechanics |
 | `helpers/stats_file.cpp` / `stats_file.hpp` | Reads stats from the `.txt` files in `stats/` |
 | `stats/` | Your stats files |
 | `helpers/token.hpp` | Stat index constants (unused for now) |
@@ -110,7 +110,7 @@ elemental = Elemental Attack × Crit × (1 + Dmg% + Elemental% + Buddy core pass
   - Level 0: no bonus
   - Level 1: **+20%** damage
   - Each level after that: **+0.1%**, so `Apex bonus = 20% + 0.1% × (level − 1)`. For example, level 7 gives +20.6%.
-- **Character mechanics**. Each character has its own page with the full details. For Midori ([`characters/midori/midori.md`](characters/midori/midori.md)), for example:
+- **Character mechanics**. Each character has its own page with the full details. For Midori ([`characters/long_sword/midori/midori.md`](characters/long_sword/midori/midori.md)), for example:
   - **Core passive**: Affinity and Elemental Attack above 1000 turn into extra damage, capped at +22.5% from Affinity.
   - **Elemental Specialization**: ×1.35 to the total damage of every hit.
   - **Spirit Gauge**: each attack can raise or lower the gauge (none ×1.00, white ×1.05, yellow ×1.10, red ×1.20). The combo builder tracks it hit by hit, including her exclusive gauge drop passive (+5% per drop, a separate multiplier on the whole hit).

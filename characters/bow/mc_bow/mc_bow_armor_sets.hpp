@@ -1,7 +1,7 @@
 #ifndef MC_BOW_ARMOR_SETS_HPP
 #define MC_BOW_ARMOR_SETS_HPP
 
-#include "../../armorSkills/armor_set.hpp"
+#include "armorSkills/armor_set.hpp"
 
 #include <vector>
 

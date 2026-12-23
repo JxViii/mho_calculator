@@ -1,7 +1,7 @@
 #ifndef MIDORI_ARMOR_SETS_HPP
 #define MIDORI_ARMOR_SETS_HPP
 
-#include "../../armorSkills/armor_set.hpp"
+#include "armorSkills/armor_set.hpp"
 
 #include <vector>
 

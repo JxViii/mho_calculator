@@ -1,7 +1,7 @@
 #ifndef MIDORI_SKILLS_HPP
 #define MIDORI_SKILLS_HPP
 
-#include "../../helpers/skill.hpp"
+#include "helpers/skill.hpp"
 
 #include <vector>
 

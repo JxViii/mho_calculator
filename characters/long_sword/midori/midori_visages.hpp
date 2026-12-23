@@ -1,7 +1,7 @@
 #ifndef MIDORI_VISAGES_HPP
 #define MIDORI_VISAGES_HPP
 
-#include "../../visages/visage.hpp"
+#include "visages/visage.hpp"
 
 #include <vector>
 
