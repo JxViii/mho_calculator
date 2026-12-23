@@ -6,22 +6,21 @@
 // ---------- Attack ----------
 
 // Constructores
-Attack::Attack(const std::string &name, float mv, const std::vector<DmgType> &types, Gauge gauge, float buff)
-    : _name(name), _mv(mv), _buff(buff), _gauge(gauge), _types(types)
+Attack::Attack(const std::string &name, float mv, const std::vector<DmgType> &types, Gauge gauge)
+    : _name(name), _mv(mv), _gauge(gauge), _types(types)
 {
   if (_types.empty())
     _types.push_back(DmgType::Default);
 }
 
-Attack::Attack(const std::string &name, float mv, Gauge gauge, float buff)
-    : Attack(name, mv, {DmgType::Default}, gauge, buff)
+Attack::Attack(const std::string &name, float mv, Gauge gauge)
+    : Attack(name, mv, {DmgType::Default}, gauge)
 {
 }
 
 // Getters
 const std::string &Attack::getName() const { return _name; }
 float Attack::getMv() const { return _mv; }
-float Attack::getBuff() const { return _buff; }
 Gauge Attack::getGauge() const { return _gauge; }
 const std::vector<DmgType> &Attack::getTypes() const { return _types; }
 

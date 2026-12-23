@@ -63,14 +63,14 @@ make run STATS=stats/midori.txt   # same, through make
 | `helpers/damage.hpp` | All damage formulas and constants (`mhoMath` namespace) |
 | `helpers/stats.cpp` / `stats.hpp` | `Stats` class: the player's stats and outside buffs |
 | `helpers/skill.cpp` / `skill.hpp` | `Attack` (name + motion value) and `Skill` (a group of attacks) |
-| `buddies/buddy.cpp` / `buddy.hpp` | `Buddy` (a name and 3 tiers) and `BuddyTier` (the buffs at one tier) |
+| `buddies/buddy.cpp` / `buddy.hpp` | `Buddy` (a name and 3 tiers) and `BuddyTier` (a list of `Buff`s at one tier) |
 | `buddies/buddies.hpp` | Preloaded buddies with their buffs at each tier. **New buddies are added here** |
 | `characters/long_sword/midori/` | Midori: her core passive (`midori.cpp`), her full moveset with motion values (`midori_skills.hpp`), the visages she can use (`midori_visages.hpp`) and how her mechanics work (`midori.md`). **New Midori visages are added there** |
 | `characters/long_sword/mc_ls/` | MC LS (Fated Adventurer, Long Sword): same structure as Midori, with `mc_ls.md` explaining his mechanics |
 | `helpers/stats_file.cpp` / `stats_file.hpp` | Reads stats from the `.txt` files in `stats/` |
 | `stats/` | Your stats files |
 | `helpers/token.hpp` | Stat index constants (unused for now) |
-| `visages/visage.cpp` / `visage.hpp` | `Visage` class: name, cost and buffs |
+| `visages/visage.hpp` | `Visage` class: name, a list of `Buff`s and a comment |
 
 ---
 
@@ -93,7 +93,7 @@ elemental = Elemental Attack × Crit × (1 + Dmg% + Elemental% + Buddy core pass
   - The elemental part adds your Elemental Crit Damage.
 - **Dmg%** = Food buff + Core Passive + Apex Traveler bonus + Buddy damage buff + Skill Boost (on skills and basic attacks)
 - **Physical %** (`physical_pct` in the stats file) only boosts the physical part, and **Elemental %** only the elemental part.
-- **Affinity, Elemental Crit Damage, Elemental % and Physical %** already include the buddy's and visage's buffs (see below).
+- **Affinity** is the one from the character's stats tab in game, which already includes the buddy's and visage's affinity.
 
 ---
 
@@ -119,17 +119,15 @@ elemental = Elemental Attack × Crit × (1 + Dmg% + Elemental% + Buddy core pass
   - Non-Radiants weak to element: 80 / 95
   - Radiants weak to element 80 / 500
   - Radiants **NOT** weak to element 80 / [50-150]
-- **Buddy buffs**, at tiers 1 to 3:
-  - **Damage buff**: added to Dmg% as an external buff.
-  - **Core passive**: an elemental buff, so it only boosts the elemental part (added next to Elemental %).
-  - **Affinity, Elemental Damage % and Elemental Crit Damage**: added straight to the character's stats.
-    > **Not confirmed.** We assume these count as the character's own stats. That means they also feed into stat-based effects such as the character's core passive. For example, a buddy's Affinity also raises Midori's Affinity → damage conversion. If the game applies them separately, these results will be slightly too high.
-- **Visage buffs** (one visage per loadout):
-  - **Core elemental buff**: only boosts the elemental part (added next to Elemental %).
-  - **Core physical buff**: only boosts the physical part.
-  - **Affinity, Elemental Damage % and Physical Damage %**: added straight to the character's stats.
-    > **Not confirmed**, same as buddies. We assume these count as the character's own stats, so they also feed into stat-based effects such as Midori's Affinity → damage conversion.
-  - **Cost** doesn't change damage. It's only shown so you can compare visages.
+- **Buddy buffs**, at tiers 1 to 3, written as a list of `Buff`s: `BuddyTier({Buff(3.5, External), Buff(40, Elemental)})`
+  - **Damage buff**: `External`, added to Dmg%.
+  - **Core passive**: `Elemental`, so it only boosts the elemental part (added next to Elemental %).
+  - **Elemental Damage %** would be `Elemental`, and **Elemental Crit Damage** `Elemental_Crit`.
+  - **Affinity** isn't part of a buddy: it already shows in the character's stats tab in game, so it's in the stats you enter.
+- **Visage buffs** (one visage per loadout), written as a list of `Buff`s: `Visage("Name", {Buff(8, Elemental), Buff(6.08, Physical)}, "comment")`
+  - **Elemental buffs** (core, elem dmg %...): only boost the elemental part (added next to Elemental %).
+  - **Physical buffs**: only boost the physical part.
+  - **Affinity** isn't part of a visage: it already shows in the character's stats tab in game, so it's in the stats you enter.
 
 
 ## What we do **NOT** take into account yet

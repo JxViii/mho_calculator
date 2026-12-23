@@ -45,18 +45,16 @@ class Attack
 private:
   std::string _name;
   float _mv;
-  float _buff;
   Gauge _gauge;
   std::vector<DmgType> _types;
 
 public:
-  Attack(const std::string &name, float mv, const std::vector<DmgType> &types = {DmgType::Default}, Gauge gauge = Gauge::None, float buff = 0.0f);
-  Attack(const std::string &name, float mv, Gauge gauge, float buff = 0.0f);
+  Attack(const std::string &name, float mv, const std::vector<DmgType> &types = {DmgType::Default}, Gauge gauge = Gauge::None);
+  Attack(const std::string &name, float mv, Gauge gauge);
 
   // Getters
   const std::string &getName() const;
   float getMv() const;
-  float getBuff() const;
   Gauge getGauge() const;
   const std::vector<DmgType> &getTypes() const;
   bool hasType(DmgType type) const;

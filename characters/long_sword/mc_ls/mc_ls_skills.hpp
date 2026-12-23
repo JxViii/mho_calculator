@@ -59,7 +59,7 @@ namespace mc_ls
     Attack("Spirit Thrust", 26.0f, Gauge::Down),
     Attack("Spirit Helm Breaker - Rupture I", 133.0f  , {DmgType::Airborne, DmgType::Rupture}),
     Attack("Spirit Helm Breaker - Rupture II", 203.0f , {DmgType::Airborne, DmgType::Rupture}),
-    Attack("Spirit Helm Breaker - Rupture III", 315.0f, {DmgType::Airborne, DmgType::Rupture}),
+    Attack("Spirit Helm Breaker - Rupture III", 364.0f, {DmgType::Airborne, DmgType::Rupture}),
     Attack("Spirit Armor - Parry", 0.0f, {DmgType::Parry}, Gauge::Up),
     Attack("Spirit Armor Cleave", 10.0f, Gauge::Down),
     Attack("Spirit Armor Cleave - Rupture", 259.0f, {DmgType::Rupture}),

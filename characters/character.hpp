@@ -34,8 +34,12 @@ public:
   virtual const std::vector<ArmorSet> &armorSets() const = 0;
   virtual float corePassive(const Stats &s) const = 0;
 
-  //* Buffs for the current hit: elem spec, Skill Boost / ultimate, then the weapon, then the trait
-  void addHitBuffs(const Attack &a, SkillType t, std::vector<Buff> &buffs) const;
+  //* The character's own buffs, built from the variables above (BuffSet keeps the ones that apply to each hit):
+  //*   elem spec on every hit, Skill Boost only on skills, ultimate % only on ultimates
+  std::vector<Buff> buffs() const;
+
+  //* Buffs from the character's CURRENT state, for the next hit: the weapon (Spirit Gauge...), then the trait
+  void addHitBuffs(std::vector<Buff> &buffs) const;
 
   //* Changes in states for the next hit: the weapon first (-> Spirit Gauge on ls), then the trait
   void nextHit(const Attack &a);

@@ -6,7 +6,7 @@
 #include <vector>
 
 //! Visages Midori can use. Only these show up in her menu and visage comparison
-//* Order: Visage(name, cost, core_elem_buff, core_phy_buff, elem_pct_buff, phy_pct_buff, aff_buff, "comment")
+//* Order: Visage(name, {buffs}, "comment")
 
 namespace midori
 {
@@ -23,9 +23,10 @@ namespace midori
   */
 
   inline const std::vector<Visage> VISAGES = {
-    Visage("Ruger Aidal", 3, 0.0f, 0, 24.0f, 0, 0.0f, ruger_aff_str),
-    Visage("Kush Base", 3, 0.0f, 0, 24.0f, 0, 0.0f, kush_no_conds_str),
-    Visage("Kush Conditions", 3, 8.0f, 0, 31.0f, 0, 0.0f, kush_all_conds_str)
+    Visage("Radiant Rathian + 4 Fire", {
+      Buff(10, Elemental, DmgType::Rupture, BuffApp::Triggered),
+      Buff(24, Elemental, DmgType::Default, BuffApp::Next)
+    })
   };
 }
 

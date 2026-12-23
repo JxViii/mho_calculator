@@ -1,9 +1,48 @@
 #include "buff.hpp"
 
-BuffSet::BuffSet(std::vector<Buff> buffs)
+// ---------- Buff ----------
+
+bool Buff::matches(const Attack &attack, SkillType skill) const
 {
-  for (Buff buff : buffs)
+  if (_skill && *_skill != skill)
+    return false;
+  if (_dmg == DmgType::Default)
+    return attack.getMv() > 0; //* Default = any hit that deals damage, whatever its types
+  if (_dmg && !attack.hasType(*_dmg))
+    return false;
+  return true;
+}
+
+bool Buff::appliesTo(const Attack &attack, SkillType skill) const
+{
+  switch (_timing)
   {
+  case BuffApp::OnHit:
+    return matches(attack, skill);
+  case BuffApp::Triggered:
+    return _active || matches(attack, skill); //* the hit that triggers it already gets it
+  case BuffApp::Next:
+    return _active; //* the hit that triggers it doesn't, only the ones after
+  default: //* Static
+    return true;
+  }
+}
+
+void Buff::nextHit(const Attack &attack, SkillType skill)
+{
+  if ((_timing == BuffApp::Triggered || _timing == BuffApp::Next) && matches(attack, skill))
+    _active = true;
+}
+
+// ---------- BuffSet ----------
+
+BuffSet::BuffSet(const std::vector<Buff> &buffs, const Attack &attack, SkillType skill)
+{
+  for (const Buff &buff : buffs)
+  {
+    if (!buff.appliesTo(attack, skill))
+      continue; //* this buff doesn't boost this hit
+
     switch (buff.getType())
     {
     case BuffType::Global:

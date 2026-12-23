@@ -12,18 +12,17 @@ double Character::elemSpec() const { return _elem_spec; }
 double Character::skillBoost() const { return _skill_boost; }
 double Character::ultBonus() const { return _ult_bonus; }
 
-void Character::addHitBuffs(const Attack &a, SkillType t, std::vector<Buff> &buffs) const
+std::vector<Buff> Character::buffs() const
 {
-  (void)a; //* Claude helped me get rid of a warning xd
+  return {
+      Buff(_elem_spec, BuffType::Global),                         //* every hit
+      Buff(_skill_boost, BuffType::External, SkillType::Skill),   //* OnHit: only skills
+      Buff(_ult_bonus, BuffType::External, SkillType::Ultimate),  //* OnHit: only ultimates
+  };
+}
 
-  buffs.push_back(Buff(_elem_spec, BuffType::Global));
-
-  //* Skill Boost logic
-  if (t == SkillType::Skill)
-    buffs.push_back(Buff(_skill_boost, BuffType::External));
-  else if (t == SkillType::Ultimate)
-    buffs.push_back(Buff(_ult_bonus, BuffType::External));
-
+void Character::addHitBuffs(std::vector<Buff> &buffs) const
+{
   weaponBuffs(buffs);
   traitBuffs(buffs);
 }

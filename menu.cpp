@@ -7,7 +7,7 @@
 #include "characters/bow/mc_bow/mc_bow.hpp"
 #include "characters/long_sword/mc_ls/mc_ls.hpp"
 #include "helpers/buff.hpp"
-#include "helpers/new_damage.hpp"
+#include "helpers/damage.hpp"
 #include "helpers/skill.hpp"
 #include "helpers/stats.hpp"
 #include "helpers/stats_file.hpp"
@@ -79,7 +79,7 @@ namespace
   };
 
   //* Used when no visage is chosen (every buff 0)
-  const Visage NO_VISAGE("None", 0);
+  const Visage NO_VISAGE("None");
 
   //* One attack's damage as a normal hit, as a crit, and averaged by affinity
   struct Damage
@@ -221,6 +221,56 @@ namespace
               << " | Apex " << s.getApxLevel() << "\n";
   }
 
+  //* Where a buff goes, as text
+  const char *buffTypeName(BuffType t)
+  {
+    switch (t)
+    {
+    case BuffType::Global:
+      return "global";
+    case BuffType::Elemental:
+      return "elem";
+    case BuffType::Physical:
+      return "phys";
+    case BuffType::Crit:
+      return "crit dmg";
+    case BuffType::Physical_Crit:
+      return "phys crit dmg";
+    case BuffType::Elemental_Crit:
+      return "elem crit dmg";
+    default:
+      return "dmg";
+    }
+  }
+
+  //* One buff as text: "+8% elem", "x1.35 global". Conditions aren't shown yet
+  std::string buffText(const Buff &b)
+  {
+    std::ostringstream out;
+    if (b.getType() == BuffType::Global)
+      out << "x" << b.getValue() << " global"; //* globals are stored as 1.XX
+    else
+      out << "+" << b.getValue() << "% " << buffTypeName(b.getType());
+    if (b.getTiming() == BuffApp::OnHit)
+      out << " (some hits)";
+    else if (b.getTiming() == BuffApp::Next)
+      out << " (after a matching hit)";
+    else if (b.getTiming() == BuffApp::Triggered)
+      out << " (from a matching hit on)";
+    return out.str();
+  }
+
+  //* "+8% elem, +31% elem, +6.08% phys" (or "no buffs")
+  std::string buffsText(const std::vector<Buff> &buffs)
+  {
+    if (buffs.empty())
+      return "no buffs";
+    std::string text;
+    for (std::size_t i = 0; i < buffs.size(); ++i)
+      text += (i ? ", " : "") + buffText(buffs[i]);
+    return text;
+  }
+
   void printBuddy(const BuddyChoice &b)
   {
     if (!b.buddy)
@@ -229,12 +279,7 @@ namespace
       return;
     }
     const BuddyTier t = b.buffs();
-    std::cout << "  Buddy: " << b.buddy->getName() << " (tier " << b.tier << ")"
-              << " | Dmg " << t.getDmgBuff() << "%"
-              << " | Aff " << t.getAffBuff() << "%"
-              << " | Elem dmg " << t.getElemDmgBuff() << "%"
-              << " | Elem crit dmg " << t.getElemCritBuff() << "%"
-              << " | Core " << t.getCorePassive() << "%\n";
+    std::cout << "  Buddy: " << b.buddy->getName() << " (tier " << b.tier << ") | " << buffsText(t.getBuffs()) << "\n";
   }
 
   void printVisage(const Visage &v)
@@ -244,12 +289,7 @@ namespace
       std::cout << "  Visage: none\n";
       return;
     }
-    std::cout << "  Visage: " << v.getName() << " (cost " << v.getCost() << ")"
-              << " | Core elem " << v.getCoreElemBuff() << "%"
-              << " | Core phys " << v.getCorePhyBuff() << "%"
-              << " | Elem dmg " << v.getElemPctBuff() << "%"
-              << " | Phys dmg " << v.getPhyPctBuff() << "%"
-              << " | Aff " << v.getAffBuff() << "%\n";
+    std::cout << "  Visage: " << v.getName() << " | " << buffsText(v.getBuffs()) << "\n";
     if (!v.getComment().empty())
       std::cout << "    Note: " << v.getComment() << "\n";
   }
@@ -318,78 +358,70 @@ namespace
 
   // ---------- Damage ----------
 
-  //! We assume the buddys aff, elem dmg and elem crit add straight to the character's stats
-  Stats withBuddy(Stats s, const BuddyTier &b)
-  {
-    s.setAff(s.getAff() + b.getAffBuff());
-    s.setElemPercentage(s.getElemPercentage() + b.getElemDmgBuff());
-    s.setElemCrit(s.getElemCrit() + b.getElemCritBuff());
-    return s;
-  }
-
-  //! The visage's aff, elem dmg and phys dmg add straight to the character's stats
-  //? This takes into account physical dmg% is the only hidden one?
-  Stats withVisage(Stats s, const Visage &v)
-  {
-    s.setAff(s.getAff() + v.getAffBuff());
-    s.setElemPercentage(s.getElemPercentage() + v.getElemPctBuff());
-    s.setPhysPercentage(s.getPhysPercentage() + v.getPhyPctBuff());
-    return s;
-  }
-
-  //* Everything needed to compute a hit, with the buddy and visage already applied
+  //* Everything needed to compute a hit: the setup, plus every buff of the combo
   //* CALC
   struct Calc
   {
-    Stats stats; //* character stats + buddy + visage
+    Stats stats; //* the character's stats, as entered (buddy and visage buffs are in `buffs`)
     BuddyTier buddy;
     const Visage *visage;
     mhoMath::Hzv hzv;
     float core_passive;
     Character *character; //* not const: replay() changes its state (gauge, stacks...)
     ArmorSetup armor;
+    std::vector<Buff> buffs; //* built once by makeCalc. Not const: replay() turns the Triggered ones on and off
   };
-
-  Calc makeCalc(Character &character, const Stats &base_stats, const BuddyChoice &buddy,
-                const Visage &visage, const mhoMath::Hzv &hzv, const ArmorSetup &armor)
-  {
-    Calc c{
-        withVisage(withBuddy(base_stats, buddy.buffs()), visage),
-        buddy.buffs(), &visage, hzv, 0.0f, &character, armor};
-    c.core_passive = character.corePassive(c.stats); //* uses the stats with buddy + visage
-    return c;
-  }
 
   //* Buffs that are the same for every hit of the combo: stats, buddy, visage, armor
   std::vector<Buff> baseBuffs(const Calc &c)
   {
     const Stats &s = c.stats;
-    return {
+    std::vector<Buff> list = {
         //* External: dmg% bucket, both parts
         Buff(s.getFoodDmgPercentage(), BuffType::External),
         Buff(mhoMath::apex_bonus(s.getApxLevel()) * 100, BuffType::External), //* apex level -> %
         Buff(c.core_passive, BuffType::External),
-        Buff(c.buddy.getDmgBuff(), BuffType::External),
         Buff(c.armor.dmgPct(), BuffType::External),
 
         //* Physical: physical part only
-        Buff(s.getPhysPercentage(), BuffType::Physical), //* already includes the visage's phys dmg%
-        Buff(c.visage->getCorePhyBuff(), BuffType::Physical),
+        Buff(s.getPhysPercentage(), BuffType::Physical),
 
         //* Elemental: elemental part only
-        Buff(s.getElemPercentage(), BuffType::Elemental), //* already includes the buddy's and visage's elem dmg%
-        Buff(c.buddy.getCorePassive(), BuffType::Elemental),
-        Buff(c.visage->getCoreElemBuff(), BuffType::Elemental),
+        Buff(s.getElemPercentage(), BuffType::Elemental),
         Buff(c.armor.elemPct(), BuffType::Elemental),
     };
+
+    //* The buddy's buffs (dmg buff, core passive...) at the chosen tier
+    for (const Buff &b : c.buddy.getBuffs())
+      list.push_back(b);
+
+    //* The visage's buffs (core, set bonus, potentials...)
+    //* OnHit buffs only count on the hits that match (BuffSet checks it)
+    //* Triggered buffs count from the first hit that matches (that hit included), replay() keeps them on
+    for (const Buff &b : c.visage->getBuffs())
+      list.push_back(b);
+    return list;
+  }
+
+  Calc makeCalc(Character &character, const Stats &base_stats, const BuddyChoice &buddy,
+                const Visage &visage, const mhoMath::Hzv &hzv, const ArmorSetup &armor)
+  {
+    Calc c{
+        base_stats,
+        buddy.buffs(), &visage, hzv, 0.0f, &character, armor, {}};
+    c.core_passive = character.corePassive(c.stats);
+    c.buffs = baseBuffs(c);                          //* after the core passive, it's one of them
+    for (const Buff &b : character.buffs())          //* elem spec, Skill Boost, ultimate %
+      c.buffs.push_back(b);
+    return c;
   }
 
   //* Damage of one attack with the character's CURRENT state (gauge, stacks...). Doesn't change the state
   Damage attackDamage(const Calc &c, const Skill &skill, const Attack &attack)
   {
-    std::vector<Buff> list = baseBuffs(c);
-    c.character->addHitBuffs(attack, skill.getType(), list); //* elem spec, Skill Boost, weapon, exclusive trait
-    const BuffSet buffs(list);
+    std::vector<Buff> list = c.buffs; //* a copy: adding the character's buffs doesn't change c.buffs
+    c.character->addHitBuffs(list); //* weapon (Spirit Gauge...) and exclusive trait, from the current state
+    const BuffSet buffs(list, attack, skill.getType()); //* only the buffs that apply to this hit
 
     const Stats &s = c.stats;
     auto hit = [&](mhoMath::CritMode mode)
@@ -406,13 +438,18 @@ namespace
 
   //* Plays the combo from the start: fills each hit's damage and leaves the character as it is after the last hit
   //* Used to add a hit, to undo, and to compare visages, so the state is never saved anywhere else
-  void replay(const Calc &c, std::vector<Hit> &hits)
+  void replay(Calc &c, std::vector<Hit> &hits)
   {
     c.character->reset();
+    for (Buff &b : c.buffs)
+      b.reset(); //* Triggered buffs off at the start of the combo
+
     for (Hit &h : hits)
     {
       h.dmg = attackDamage(c, *h.skill, *h.attack); //* uses the state before this hit
       c.character->nextHit(*h.attack);              //* then the hit changes it for the next ones
+      for (Buff &b : c.buffs)
+        b.nextHit(*h.attack, h.skill->getType());   //* a Triggered buff turns on if this hit matches
     }
   }
 
@@ -514,7 +551,7 @@ namespace
     title(character.name() + " - Choose a visage");
     for (std::size_t i = 0; i < list.size(); ++i)
     {
-      std::cout << "  " << i + 1 << ") " << list[i].getName() << " (cost " << list[i].getCost() << ")\n";
+      std::cout << "  " << i + 1 << ") " << list[i].getName() << " | " << buffsText(list[i].getBuffs()) << "\n";
       if (!list[i].getComment().empty())
         std::cout << "       Note: " << list[i].getComment() << "\n";
     }
@@ -632,7 +669,7 @@ namespace
                                              const mhoMath::Hzv &hzv, const ArmorSetup &armor)
   {
     const std::vector<Skill> &skills = character.skills();
-    const Calc calc = makeCalc(character, base_stats, buddy, visage, hzv, armor);
+    Calc calc = makeCalc(character, base_stats, buddy, visage, hzv, armor);
 
     //* Flat list: option number -> (skill, attack)
     struct Option
@@ -646,7 +683,7 @@ namespace
         options.push_back({&skill, &attack});
 
     std::vector<Hit> hits;
-    replay(calc, hits); //* empty combo: just resets the character (gauge, stacks...)
+    replay(calc, hits); //* empty combo: just resets the character (gauge, stacks...) and the Triggered buffs
 
     while (true)
     {
@@ -778,7 +815,7 @@ namespace
     double current_total = 0.0;
     for (const Visage *v : options)
     {
-      const Calc calc = makeCalc(character, stats, buddy, *v, hzv, armor);
+      Calc calc = makeCalc(character, stats, buddy, *v, hzv, armor);
       std::vector<Hit> replayed = hits;
       replay(calc, replayed); //* same attacks, played again with this visage
       double total = 0.0;
@@ -795,9 +832,9 @@ namespace
     std::cout << "  Same stats, buddy, armor skills, hitzones and attacks. * = current visage\n\n";
     std::cout << std::fixed << std::setprecision(1);
     std::cout << "  " << std::left << std::setw(4) << "#" << std::setw(30) << "Visage"
-              << std::right << std::setw(8) << "Cost" << std::setw(12) << "Avg total"
+              << std::right << std::setw(12) << "Avg total"
               << std::setw(12) << "vs current" << "\n";
-    std::cout << "  " << std::string(66, '-') << "\n";
+    std::cout << "  " << std::string(58, '-') << "\n";
     for (std::size_t i = 0; i < rows.size(); ++i)
     {
       const Row &r = rows[i];
@@ -806,8 +843,7 @@ namespace
       vs << std::fixed << std::setprecision(1) << std::showpos << diff << "%";
       std::cout << "  " << std::left << std::setw(4) << i + 1
                 << std::setw(30) << (r.visage->getName() + (r.visage == &current ? " *" : ""))
-                << std::right << std::setw(8) << r.visage->getCost()
-                << std::setw(12) << r.total << std::setw(12) << vs.str() << "\n";
+                << std::right << std::setw(12) << r.total << std::setw(12) << vs.str() << "\n";
     }
     std::cout << std::defaultfloat << std::setprecision(6);
   }

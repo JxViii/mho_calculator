@@ -1,11 +1,8 @@
-# Midori stats (the ones used for the training dummy tests)
-# One stat per line: name = value. Lines starting with # are comments.
-# Stats you leave out count as 0.
-
-attack = 1437
-elemental_attack = 720
-affinity = 37.0         # %
-elemental_crit = 0   # elemental crit damage %
-elemental_pct = 0    # elemental damage %
+attack = 1237
+elemental_attack = 968
+affinity = 66.5         # %
+elemental_crit = 7.1   # elemental crit damage %
+elemental_pct = 52.9   # elemental damage %
+physical_pct = 2.36       # physical damage %
 food_pct = 0            # food damage %
-apex_level = 9
+apex_level = 18
