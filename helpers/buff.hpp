@@ -24,8 +24,10 @@ enum class BuffApp
   OnHit,    //* hits that match DmgType or SkillType
   Triggered, //* turns on with the first matching hit (that hit already gets it) and stays on for the rest of the combo
              //* e.g. "after triggering rupture damage, fire +10%"
-  Next       //* turns on with the first matching hit, but only the hits AFTER it get it
+  Next,      //* turns on with the first matching hit, but only the hits AFTER it get it
              //* e.g. "hitting a weak point gives fire +24%"
+  OnCrit     //* only on hits that crit (and match the condition, if it has one)
+             //* e.g. Critical Element: "elemental damage +15% when landing critical hits"
   //* We dont take into account seconds yet xd
 };
 
@@ -50,6 +52,9 @@ private:
 public:
   Buff(float value, BuffType type)
       : _value(value), _type(type) {}
+  //* No condition, only a timing: Buff(15, Elemental, BuffApp::OnCrit)
+  Buff(float value, BuffType type, BuffApp timing)
+      : _value(value), _type(type), _timing(timing) {}
   Buff(float value, BuffType type, SkillType skill, BuffApp timing = BuffApp::OnHit)
       : _value(value), _type(type), _timing(timing), _skill(skill) {}
   Buff(float value, BuffType type, DmgType dmg, BuffApp timing = BuffApp::OnHit)
@@ -68,7 +73,8 @@ public:
   bool matches(const Attack &attack, SkillType skill) const;
   //* Does this buff boost this hit (Static: always, OnHit: if it matches,
   //* Triggered: if it's already on or this hit turns it on, Next: only if it's already on)
-  bool appliesTo(const Attack &attack, SkillType skill) const;
+  //* `crit`: is this hit a crit (only OnCrit buffs care)
+  bool appliesTo(const Attack &attack, SkillType skill, bool crit) const;
   //* After a hit: a Triggered / Next buff stays on for the next hits if this hit matched
   //TODO: Test this out
   void nextHit(const Attack &attack, SkillType skill);
@@ -89,7 +95,8 @@ private:
 public:
   //* Sorts the buffs by BuffType, keeping only the ones that apply to this hit (Buff::appliesTo):
   //* Static always, OnHit if the hit matches, Triggered if it's already on or this hit matches
-  BuffSet(const std::vector<Buff> &buffs, const Attack &attack, SkillType skill);
+  //* `crit`: build it for a crit (OnCrit buffs count) or for a normal hit (they don't)
+  BuffSet(const std::vector<Buff> &buffs, const Attack &attack, SkillType skill, bool crit);
 
   // Getters
   const std::vector<Buff> &getExternal() const;

@@ -7,6 +7,6 @@ elemental_attack = 908
 affinity = 44.23         # %
 elemental_crit = 8.61   # elemental crit damage %
 elemental_pct = 68.92   # elemental damage %
-physical_pct = 0       # physical damage %
+dmg_pct = 0       # damage %
 food_pct = 0            # food damage %
 apex_level = 13

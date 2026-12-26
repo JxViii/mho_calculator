@@ -17,7 +17,13 @@ namespace buddies
     Buddy("Kojiro",
           BuddyTier({Buff(1.02f, Global), Buff(30, Elemental, DmgType::Rupture, BuffApp::Triggered)}),  // Tier 1
           BuddyTier({Buff(1.035f, Global), Buff(40, Elemental, DmgType::Rupture, BuffApp::Triggered)}),  // Tier 2
-          BuddyTier({Buff(1.05f, Global), Buff(50, Elemental, DmgType::Rupture, BuffApp::Triggered)})), // Tier 3
+          BuddyTier({Buff(1.05f, Global), Buff(50, Elemental, DmgType::Rupture, BuffApp::Triggered)})
+    ),
+    Buddy("SSR Buddy Off Element",
+          BuddyTier({Buff(1.02f, Global)}),  // Tier 1
+          BuddyTier({Buff(1.035f, Global)}),  // Tier 2
+          BuddyTier({Buff(1.05f, Global)})
+    )
   };
 
   //* Looks up a buddy by name. Returns nullptr if there isn't one

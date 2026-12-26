@@ -59,22 +59,13 @@ namespace
   {
     std::vector<ArmorChoice> skills;
 
-    //* Total dmg% (physical + elemental bucket) from the active armor skills
-    double dmgPct() const
+    //* The buff of each active armor skill at its level
+    std::vector<Buff> buffs() const
     {
-      double sum = 0.0;
+      std::vector<Buff> list;
       for (const ArmorChoice &a : skills)
-        sum += a.skill->getDmgPct(a.level);
-      return sum;
-    }
-
-    //* Total elemental dmg% (elemental only) from the active armor skills
-    double elemPct() const
-    {
-      double sum = 0.0;
-      for (const ArmorChoice &a : skills)
-        sum += a.skill->getElemDmgPct(a.level);
-      return sum;
+        list.push_back(a.skill->at(a.level));
+      return list;
     }
   };
 
@@ -216,6 +207,7 @@ namespace
               << " | Aff " << s.getAff() << "%"
               << " | Elem crit dmg " << s.getElemCrit() << "%"
               << " | Elem dmg " << s.getElemPercentage() << "%"
+              << " | Dmg " << s.getDmgPercentage() << "%"
               << " | Phys dmg " << s.getPhysPercentage() << "%"
               << " | Food " << s.getFoodDmgPercentage() << "%"
               << " | Apex " << s.getApxLevel() << "\n";
@@ -253,6 +245,8 @@ namespace
       out << "+" << b.getValue() << "% " << buffTypeName(b.getType());
     if (b.getTiming() == BuffApp::OnHit)
       out << " (some hits)";
+    else if (b.getTiming() == BuffApp::OnCrit)
+      out << " (on crits)";
     else if (b.getTiming() == BuffApp::Next)
       out << " (after a matching hit)";
     else if (b.getTiming() == BuffApp::Triggered)
@@ -307,7 +301,7 @@ namespace
       const ArmorChoice &c = a.skills[i];
       std::cout << (i ? ", " : "") << c.skill->getName() << " Lv" << c.level;
     }
-    std::cout << "\n    Total: dmg " << a.dmgPct() << "% | Elem dmg " << a.elemPct() << "%\n";
+    std::cout << "\n    Buffs: " << buffsText(a.buffs()) << "\n";
   }
 
   void printHzv(const mhoMath::Hzv &h)
@@ -379,17 +373,20 @@ namespace
     std::vector<Buff> list = {
         //* External: dmg% bucket, both parts
         Buff(s.getFoodDmgPercentage(), BuffType::External),
+        Buff(s.getDmgPercentage(), BuffType::External), //* dmg% from the stats (visage Damage rolls...)
         Buff(mhoMath::apex_bonus(s.getApxLevel()) * 100, BuffType::External), //* apex level -> %
         Buff(c.core_passive, BuffType::External),
-        Buff(c.armor.dmgPct(), BuffType::External),
 
         //* Physical: physical part only
-        Buff(s.getPhysPercentage(), BuffType::Physical),
+        Buff(s.getPhysPercentage(), BuffType::Physical), //* e.g. Ink of Might "Physical damage +12%"
 
         //* Elemental: elemental part only
         Buff(s.getElemPercentage(), BuffType::Elemental),
-        Buff(c.armor.elemPct(), BuffType::Elemental),
     };
+
+    //* The armor skills' buffs, one per active skill at its level
+    for (const Buff &b : c.armor.buffs())
+      list.push_back(b);
 
     //* The buddy's buffs (dmg buff, core passive...) at the chosen tier
     for (const Buff &b : c.buddy.getBuffs())
@@ -421,10 +418,12 @@ namespace
   {
     std::vector<Buff> list = c.buffs; //* a copy: adding the character's buffs doesn't change c.buffs
     c.character->addHitBuffs(list); //* weapon (Spirit Gauge...) and exclusive trait, from the current state
-    const BuffSet buffs(list, attack, skill.getType()); //* only the buffs that apply to this hit
+    //* Only the buffs that apply to this hit: one set for a normal hit, one for a crit (OnCrit buffs only count there)
+    const BuffSet normal_buffs(list, attack, skill.getType(), false);
+    const BuffSet crit_buffs(list, attack, skill.getType(), true);
 
     const Stats &s = c.stats;
-    auto hit = [&](mhoMath::CritMode mode)
+    auto hit = [&](mhoMath::CritMode mode, const BuffSet &buffs)
     {
       const double phys = mhoMath::physical_atk(s.getAd(), s.getAff(), buffs, PHYS_CRIT_DMG_PCT,
                                                 c.hzv.weapon, mode);
@@ -433,7 +432,9 @@ namespace
       return mhoMath::skill_dmg(phys, elem, attack.getMv(), buffs);
     };
 
-    return {hit(mhoMath::CritMode::Normal), hit(mhoMath::CritMode::Crit), hit(mhoMath::CritMode::Average)};
+    const double normal = hit(mhoMath::CritMode::Normal, normal_buffs);
+    const double crit = hit(mhoMath::CritMode::Crit, crit_buffs);
+    return {normal, crit, mhoMath::average_hit(normal, crit, s.getAff())};
   }
 
   //* Plays the combo from the start: fills each hit's damage and leaves the character as it is after the last hit
@@ -489,7 +490,8 @@ namespace
     s.setAff(readNumber<float>("Affinity % (25 = 25%)", cur(&Stats::getAff), -100.0f, 100.0f));
     s.setElemCrit(readNumber<float>("Elemental crit damage % (0 = only base +25%)", cur(&Stats::getElemCrit), 0.0f));
     s.setElemPercentage(readNumber<float>("Elemental damage %", cur(&Stats::getElemPercentage)));
-    s.setPhysPercentage(readNumber<float>("Physical damage %", cur(&Stats::getPhysPercentage)));
+    s.setDmgPercentage(readNumber<float>("Damage % (e.g. visage Damage rolls)", cur(&Stats::getDmgPercentage)));
+    s.setPhysPercentage(readNumber<float>("Physical damage % (physical part only)", cur(&Stats::getPhysPercentage)));
     s.setFoodDmgPercentage(readNumber<int>("Food damage %", cur(&Stats::getFoodDmgPercentage), 0));
     s.setApxLevel(readNumber<int>("Apex level", cur(&Stats::getApxLevel), 0));
     return s;
@@ -618,7 +620,8 @@ namespace
         const ArmorSkill &s = list[i];
         std::cout << "  " << i + 1 << ") " << std::left << std::setw(34) << s.getName() << std::right
                   << " Lv " << levels[i] << "/" << s.maxLevel()
-                  << " | dmg " << s.getDmgPct(levels[i]) << "% | elem dmg " << s.getElemDmgPct(levels[i]) << "%\n";
+                  << " | " << (levels[i] > 0 ? buffText(s.at(levels[i])) : "off")
+                  << " (max: " << buffText(s.at(s.maxLevel())) << ")\n";
         if (!s.getComment().empty())
           std::cout << "       Note: " << s.getComment() << "\n";
       }

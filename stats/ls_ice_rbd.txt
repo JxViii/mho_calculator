@@ -1,0 +1,10 @@
+attack = 1754
+elemental_attack = 1342
+affinity = 67.39         # %
+elemental_crit = 7.1   # elemental crit damage %
+elemental_pct = 59.89   # elemental damage %
+dmg_pct = 1.35       # damage %
+food_pct = 20            # food damage %
+apex_level = 20
+
+# 1.35% damage in visages to account for as a missmatch

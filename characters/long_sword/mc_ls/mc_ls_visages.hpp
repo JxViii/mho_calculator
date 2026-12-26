@@ -12,7 +12,9 @@ namespace mc_ls
   inline const std::vector<Visage> VISAGES ={
     Visage("Rad Rathian + 4 fire",
           {Buff(10, Elemental, DmgType::Rupture, BuffApp::Triggered),
-          (Buff(24, Elemental, DmgType::Default, BuffApp::Next))})
+          (Buff(24, Elemental, DmgType::Default, BuffApp::Next))}),
+    Visage("Legiana + 2 Combat",
+          {(Buff(24, Elemental, DmgType::Default, BuffApp::Next))})
   };
 }
 

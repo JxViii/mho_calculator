@@ -40,7 +40,8 @@ elemental_attack = 1118
 affinity = 69.8         # %
 elemental_crit = 11.7   # elemental crit damage %
 elemental_pct = 51.6    # elemental damage %
-physical_pct = 0        # physical damage %, e.g. from visage substats
+dmg_pct = 0             # damage %, both parts (e.g. visage "Damage" rolls)
+physical_pct = 0        # physical damage %, physical part only (e.g. Ink of Might)
 food_pct = 0            # food damage %
 apex_level = 6
 ```
@@ -69,8 +70,10 @@ make run STATS=stats/midori.txt   # same, through make
 | `characters/long_sword/mc_ls/` | MC LS (Fated Adventurer, Long Sword): same structure as Midori, with `mc_ls.md` explaining his mechanics |
 | `helpers/stats_file.cpp` / `stats_file.hpp` | Reads stats from the `.txt` files in `stats/` |
 | `stats/` | Your stats files |
-| `helpers/token.hpp` | Stat index constants (unused for now) |
 | `visages/visage.hpp` | `Visage` class: name, a list of `Buff`s and a comment |
+| `armorSkills/armor_skill.cpp` / `armor_skill.hpp` | `ArmorSkill`: a name and one `Buff` per level |
+| `armorSkills/armor_skills_list.hpp` | Every armor skill with its buff at each level. **New armor skills are added here** |
+| `armorSkills/armor_set.cpp` / `armor_set.hpp` | `ArmorSet`: a preset of armor skills and levels (each character has its own in `characters/.../*_armor_sets.hpp`) |
 
 ---
 
@@ -82,17 +85,17 @@ Each hit is calculated as:
 damage = (physical + elemental) × MV% × 0.4 × Elemental Specialization × Spirit Gauge
                                                 (character-specific, 1 if the character has none)
 
-physical  = Physical Attack  × Crit × (1 + Dmg% + Physical% + Visage core phys)                           × HZV weapon / 100
+physical  = Physical Attack  × Crit × (1 + Dmg% + Physical% + physical buffs)                             × HZV weapon / 100
 elemental = Elemental Attack × Crit × (1 + Dmg% + Elemental% + Buddy core passive + Visage core elem) × HZV element / 100
 ```
 
 - **× 0.4**: the physical and elemental parts are added together and multiplied by the motion value and a flat **0.4**. This replaced the MV ÷ 2 split from [Game8's testing](https://x.com/Game8_Reviews/status/2125145987513815361) (which would be × 0.5), because 0.4 matches in-game damage better.
 - **Elemental Specialization and Spirit Gauge** each multiply the whole hit separately. Characters can add their own multipliers on top: see their page (for example, Midori's gauge drop passive).
-- **Every attack shows three numbers**: the **normal** hit (no crit), the **crit** (`× (1 + 0.25 + crit damage%)`), and the **average** over your affinity (`Crit = 1 + p × (0.25 + crit damage%)`, with `p = Affinity / 100` capped at 100%). Compare the normal and crit numbers with single hits in game; the average is what you deal on average. The visage comparison ranks by average.
+- **Every attack shows three numbers**: the **normal** hit (no crit), the **crit** (`× (1 + 0.25 + crit damage%)`), and the **average** over your affinity (`(1 − p) × Normal + p × Crit`, with `p = Affinity / 100` capped at 100%). Buffs that only work on crits (`BuffApp::OnCrit`, e.g. Critical Element) only count in the Crit column, so the average weights them by your affinity. Compare the normal and crit numbers with single hits in game; the average is what you deal on average. The visage comparison ranks by average.
   - The physical part only uses the base +25%, since physical crit damage isn't tracked yet.
   - The elemental part adds your Elemental Crit Damage.
-- **Dmg%** = Food buff + Core Passive + Apex Traveler bonus + Buddy damage buff + Skill Boost (on skills and basic attacks)
-- **Physical %** (`physical_pct` in the stats file) only boosts the physical part, and **Elemental %** only the elemental part.
+- **Dmg%** = Food buff + Damage % (`dmg_pct` in the stats file, e.g. visage "Damage" rolls) + Core Passive + Apex Traveler bonus + Buddy damage buff + Skill Boost (on skills and basic attacks)
+- **Physical %** (`physical_pct` in the stats file, e.g. Ink of Might's "Physical damage +12%") only boosts the physical part, and **Elemental %** only the elemental part.
 - **Affinity** is the one from the character's stats tab in game, which already includes the buddy's and visage's affinity.
 
 ---
@@ -128,11 +131,12 @@ elemental = Elemental Attack × Crit × (1 + Dmg% + Elemental% + Buddy core pass
   - **Elemental buffs** (core, elem dmg %...): only boost the elemental part (added next to Elemental %).
   - **Physical buffs**: only boost the physical part.
   - **Affinity** isn't part of a visage: it already shows in the character's stats tab in game, so it's in the stats you enter.
+- **Armor skill buffs**, one `Buff` per level: `ArmorSkill("Flawless", {Buff(3, External), Buff(6, External), Buff(9, External)})`
+  - `External` is dmg% (both parts), `Physical` only boosts the physical part, `Elemental` only the elemental part.
 
 
 ## What we do **NOT** take into account yet
 
-- Skills from armor - *We will do presets for the main options*
 - Physical crit damage - *There isn't a single thing that improves it in game for now*
 - Monster hitzone data (you enter HZV by hand)
 - Constellations / Insights, which would make the project much more complex

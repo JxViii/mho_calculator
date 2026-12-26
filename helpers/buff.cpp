@@ -13,7 +13,7 @@ bool Buff::matches(const Attack &attack, SkillType skill) const
   return true;
 }
 
-bool Buff::appliesTo(const Attack &attack, SkillType skill) const
+bool Buff::appliesTo(const Attack &attack, SkillType skill, bool crit) const
 {
   switch (_timing)
   {
@@ -23,6 +23,8 @@ bool Buff::appliesTo(const Attack &attack, SkillType skill) const
     return _active || matches(attack, skill); //* the hit that triggers it already gets it
   case BuffApp::Next:
     return _active; //* the hit that triggers it doesn't, only the ones after
+  case BuffApp::OnCrit:
+    return crit && matches(attack, skill);
   default: //* Static
     return true;
   }
@@ -36,11 +38,11 @@ void Buff::nextHit(const Attack &attack, SkillType skill)
 
 // ---------- BuffSet ----------
 
-BuffSet::BuffSet(const std::vector<Buff> &buffs, const Attack &attack, SkillType skill)
+BuffSet::BuffSet(const std::vector<Buff> &buffs, const Attack &attack, SkillType skill, bool crit)
 {
   for (const Buff &buff : buffs)
   {
-    if (!buff.appliesTo(attack, skill))
+    if (!buff.appliesTo(attack, skill, crit))
       continue; //* this buff doesn't boost this hit
 
     switch (buff.getType())

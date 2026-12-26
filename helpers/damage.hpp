@@ -58,6 +58,14 @@ namespace mhoMath
     return 1 + p * (CRIT_BONUS + pct(crit_dmg_pct) + crit_dmg_buffs_pct);
   }
 
+  //* Average hit: a hit crits with chance p = affinity (0..100%), so (1 - p) * normal + p * crit
+  //* Exact even with buffs that only work on crits (BuffApp::OnCrit), since the crit hit already has them
+  constexpr double average_hit(double normal, double crit, double aff)
+  {
+    const double p = std::clamp(pct(aff), 0.0, 1.0);
+    return (1 - p) * normal + p * crit;
+  }
+
   //* Normal = x1, Crit = x(1 + 0.25 + crit dmg), Average = crit_factor
   constexpr double crit_mult(CritMode mode, double aff, double crit_dmg_pct, double crit_dmg_buffs_pct)
   {

@@ -14,7 +14,8 @@
 //*   affinity = 69.8
 //*   elemental_crit = 11.7
 //*   elemental_pct = 51.6
-//*   physical_pct = 6.08
+//*   dmg_pct = 2.36        (both parts)
+//*   physical_pct = 12     (physical part only)
 //*   food_pct = 0
 //*   apex_level = 6
 namespace statsFile

@@ -31,6 +31,8 @@ namespace mc_ls
   //* Skill 1 | Adventure: Attack
   inline const Skill SPIRIT_SLASH("Spirit Slash", {
     // Spirit Slash
+    Attack("Gauge Up", 0.0f, Gauge::Up),
+    Attack("Gauge Down", 0.0f, Gauge::Down),
     Attack("Spirit Slash I", 44.0f),
     Attack("Spirit Slash II", 49.0f),
     Attack("Spirit Slash III", 142.0f, Gauge::Up),
@@ -50,7 +52,8 @@ namespace mc_ls
     Attack("Iai Spirit Slash", 19.0f),
     Attack("Iai Spirit Slash - Rupture", 104.0f, {DmgType::Rupture}),
     // Iai Slash
-    Attack("Iai Slash", 30.0f),
+    Attack("Iai Slash - First Hit", 18.0f),
+    Attack("Iai Slash - Second Hit", 12.0f),
   }, SkillType::Skill);
 
   //* Skill 3 | Adventure: Burst
