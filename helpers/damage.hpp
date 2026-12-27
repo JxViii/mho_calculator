@@ -8,7 +8,7 @@
 namespace mhoMath
 {
   /*
-  # damage = (phys + elem) * MV * 0.4 * elem spec * weapon mod * global mult
+  # damage = (phys + elem) * MV * 0.4 * Globals (each one multiplies) * Global bucket (1 + their sum)
   # phys = physAtk * crit * (1 + dmg% + phys dmg% + visage phys buffs) * hzv_weapon / 100
   # elem = elemAtk * crit * (1 + dmg% + elem dmg% + elemental buffs) * hzv_elem / 100
   # crit: Normal = x1, Crit = x(1 + 0.25 + crit dmg), Average = weighted by affinity
@@ -104,12 +104,13 @@ namespace mhoMath
   constexpr double MV_FACTOR = 0.4;
 
   /*
-    * Ok so this forces ourselves to put global multipliers as 1.XX, XX being the buff itself
-    * basically because the way it works is Mult1 * Mult2 (1.2 * 1.05 * ...)
+    * Both written as percentages like the rest:
+    *   Global:        each one multiplies the final damage (elem spec, buddies): x1.25 x 1.05
+    *   Global_Bucket: they add up into one multiplier (Spirit Gauge, Midori's drop stacks, insights): x(1 + 0.20 + 0.10)
   */
   inline double skill_dmg(double phys, double elem, double mv, const BuffSet &b)
   {
-    return (phys + elem) * pct(mv) * MV_FACTOR * (b.getBuff(BuffType::Global, true));
+    return (phys + elem) * pct(mv) * MV_FACTOR * b.getBuff(BuffType::Global) * b.getBuff(BuffType::Global_Bucket);
   }
 }
 

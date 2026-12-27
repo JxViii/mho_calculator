@@ -7,9 +7,11 @@
 
 #include "helpers/skill.hpp" //* SkillType, DmgType
 
+//* Every value is a percentage (30 = 30%)
 enum BuffType
 {
-  Global,
+  Global,        //* a multiplier of its own on the final damage: each one multiplies (25 and 5 -> x1.25 x 1.05)
+  Global_Bucket, //* they add up into ONE multiplier on the final damage (20 + 10 -> x1.30)
   Elemental,
   Physical,
   External,
@@ -41,6 +43,8 @@ enum class BuffApp
  *   Buff(10, Elemental, DmgType::Rupture, BuffApp::Triggered) -> the first rupture hit and every hit after it
  *   Buff(24, Elemental, DmgType::Default, BuffApp::Next)      -> every hit after the first hit that deals damage
  *   Buff(3, External, DmgType::Rupture, BuffApp::Next, 3)     -> +3% per rupture hit, up to 3 stacks (+9%), from the next hit
+ *   Buff(25, Global)                                            -> x1.25 on the final damage, multiplies the other Globals
+ *   Buff(30, Global_Bucket).onlyAttack("Iai Slash")             -> +30% into the global bucket, only on Iai Slash
  */
 class Buff
 {
@@ -95,7 +99,7 @@ public:
   int stacksFor(const Attack &attack, const Skill &skill, bool crit) const;
   //* Does this buff boost this hit (= stacksFor() > 0)
   bool appliesTo(const Attack &attack, const Skill &skill, bool crit) const;
-  //* This buff with n stacks as one Buff: +3% x 3 stacks -> +9%. Globals (1.XX) add up the same way: x1.05 x 3 -> x1.15
+  //* This buff with n stacks as one Buff: +3% x 3 stacks -> +9%. Globals the same: +5% x 3 -> +15% (x1.15)
   Buff stacked(int n) const;
   //* After a hit: a Triggered / Next buff gains a stack if this hit matched (up to max_stacks)
   void nextHit(const Attack &attack, const Skill &skill);
@@ -107,6 +111,7 @@ class BuffSet
 private:
   std::vector<Buff> _external;
   std::vector<Buff> _global;
+  std::vector<Buff> _global_bucket;
   std::vector<Buff> _elemental;
   std::vector<Buff> _physical;
   std::vector<Buff> _crit;
@@ -122,6 +127,7 @@ public:
   // Getters
   const std::vector<Buff> &getExternal() const;
   const std::vector<Buff> &getGlobal() const;
+  const std::vector<Buff> &getGlobalBucket() const;
   const std::vector<Buff> &getElemental() const;
   const std::vector<Buff> &getPhysical() const;
   const std::vector<Buff> &getCrit() const;
@@ -130,10 +136,11 @@ public:
 
   const std::vector<Buff> &getType(BuffType type) const;
   /*
-    * Sum of the buffs as a fraction (10 + 5 -> 0.15)
-    * @param mult - if true the buffs multiply by themselves instead of adding
+    * Global: the product of all of them (25 and 5 -> 1.25 x 1.05 = 1.3125)
+    * Global_Bucket: their sum plus its own 1 (20 + 10 -> 1.30)
+    * The rest: sum of the buffs as a fraction (10 + 5 -> 0.15), damage.hpp adds the 1 to their bucket
   */
-  double getBuff(BuffType type, bool mult = false) const;
+  double getBuff(BuffType type) const;
 };
 
 #endif

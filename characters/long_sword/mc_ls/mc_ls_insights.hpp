@@ -7,7 +7,7 @@
 class LingeringSpirit : public Insight
 {
   ls::SpiritGauge &_gauge;
-  std::vector<float> _mult = {1.0, 1.1, 1.2, 1.4};
+  std::vector<float> _bonus = {0, 10, 20, 40}; //* the gauge's bonus doubles: white +10%, yellow +20%, red +40% (x1.40)
 
 public:
   LingeringSpirit(const std::string &name, int cost, std::string comment, ls::SpiritGauge &gauge)
@@ -16,7 +16,7 @@ public:
 
   void modifier() const override
   {
-    _gauge.setSpiritGaugeMult(_mult);
+    _gauge.setSpiritGaugeBonus(_bonus);
   }
 
 };

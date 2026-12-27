@@ -26,7 +26,7 @@ float Midori::corePassive(const Stats &s) const
 void Midori::traitBuffs(std::vector<Buff> &buffs) const
 {
   if (_stacks > 0)
-    buffs.push_back(Buff(1 + DROP_BONUS * _stacks, BuffType::Global));
+    buffs.push_back(Buff(DROP_BONUS * _stacks, BuffType::Global_Bucket)); //* 2 stacks -> +10% into the global bucket
 }
 
 //* Runs after the weapon's nextHit, so ls::SpiritGauge -> gauge.dropped() already tells if THIS hit lowered the gauge
@@ -53,7 +53,7 @@ std::string Midori::traitStatus() const
 {
   std::ostringstream s;
   s << "Drop stacks: " << _stacks << "/" << MAX_STACKS
-    << " (x" << std::fixed << std::setprecision(2) << 1 + DROP_BONUS * _stacks << ")";
+    << " (x" << std::fixed << std::setprecision(2) << 1 + DROP_BONUS * _stacks / 100 << ")";
   if (_pending > 0)
     s << " +" << _pending << " pending";
   return s.str();

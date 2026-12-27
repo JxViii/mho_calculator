@@ -14,7 +14,7 @@
 class Mc_ls : public LongSwordCharacter
 {
 public:
-  Mc_ls() : LongSwordCharacter("MC LS", 1.25, 5.4, 0.0)
+  Mc_ls() : LongSwordCharacter("MC LS", 25, 5.4, 0.0)
   {
     addInsight(&_iai_humility);
     addInsight(&_lingering_spirit);
@@ -30,8 +30,8 @@ private:
   //* Insights: Insight("Name", cost, {buffs})
 
   Insight _iai_humility{"Iai Technique: Humility", 30, {
-      Buff(1.3, Global).onlyAttack("Iai Slash"),
-      Buff(1.3, Global).onlyAttack("Iai Spirit Slash"),
+      Buff(30, Global_Bucket).onlyAttack("Iai Slash"),
+      Buff(30, Global_Bucket).onlyAttack("Iai Spirit Slash"),
   }, "30\% total damage on Iai Slash and Iai Spirit Slash"};
 
   LingeringSpirit _lingering_spirit{"Lingering Spirit", 30, "10\% | 20\% | 40\% damage increase depending on the color of the Spirit Gauge", gauge};

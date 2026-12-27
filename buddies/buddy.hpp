@@ -11,7 +11,7 @@
  * The buffs a buddy gives at one tier
  *   BuddyTier({buffs})
  *   BuddyTier({
- *       Buff(3.5, External),   // dmg buff
+ *       Buff(3.5, Global),     // dmg buff, x1.035 on the whole hit (every Buff is a percentage, Global too)
  *       Buff(40, Elemental),   // core passive
  *   })
  * Elem dmg % is Buff(x, Elemental), elem crit dmg is Buff(x, Elemental_Crit)

@@ -15,7 +15,7 @@ class Character
 {
 private:
   std::string _name;
-  double _elem_spec;
+  double _elem_spec; //* Elemental Specialization as a percentage: 25 = x1.25 total damage
   double _skill_boost;
   double _ult_bonus;
   std::vector<Insight *> _insights;
@@ -69,7 +69,7 @@ protected:
     *  class Midori : public LongSwordCharacter
     * {
     * public:
-    *   Midori() : LongSwordCharacter("Midori", 1.35, 5.4, 0.0)
+    *   Midori() : LongSwordCharacter("Midori", 35, 5.4, 0.0)
     *   {
     *     addInsight(&_ult);
     *     addInsight(&_rup);

@@ -21,7 +21,7 @@ void Character::addInsight(Insight *insight)
 std::vector<Buff> Character::buffs() const
 {
   return {
-      Buff(_elem_spec, BuffType::Global),                        //* every hit
+      Buff(_elem_spec, BuffType::Global),                        //* every hit (25 -> x1.25)
       Buff(_skill_boost, BuffType::External, SkillType::Skill),  //* OnHit: only skills
       Buff(_ult_bonus, BuffType::External, SkillType::Ultimate), //* OnHit: only ultimates
   };

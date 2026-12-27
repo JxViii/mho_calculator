@@ -19,7 +19,7 @@ std::string ls::SpiritGauge::getColor() const
 
 void LongSwordCharacter::weaponBuffs(std::vector<Buff> &b) const
 {
-  Buff gaugeBuff(gauge.mult(), BuffType::Global);
+  Buff gaugeBuff(gauge.bonus(), BuffType::Global_Bucket);
   b.push_back(gaugeBuff);
 }
 void LongSwordCharacter::weaponNextHit(const Attack &a)
@@ -33,6 +33,6 @@ void LongSwordCharacter::weaponReset()
 std::string LongSwordCharacter::weaponStatus() const
 {
   std::ostringstream s;
-  s << "Spirit Gauge: " << gauge.getColor() << " (x" << gauge.mult() << ")"; //* "Spirit Gauge: red (x1.2)"
+  s << "Spirit Gauge: " << gauge.getColor() << " (x" << 1 + gauge.bonus() / 100 << ")"; //* "Spirit Gauge: red (x1.2)"
   return s.str();
 }

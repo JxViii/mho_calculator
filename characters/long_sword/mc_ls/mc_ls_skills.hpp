@@ -10,6 +10,7 @@
 //! MC Long Sword moveset (Classic).
 namespace mc_ls
 {
+
   //* Basic Attack | Adventure: Attack
   inline const Skill CHAIN_SLASH("Chain Slash", {
     // Chain Slash
@@ -39,6 +40,10 @@ namespace mc_ls
     // Spirit Step Slash
     Attack("Spirit Step Slash", 42.0f),
   }, SkillType::Skill);
+
+  inline const Skill HIDDEN_VALUES("Spirit Release", {
+    Attack("Spirit Slash Rupture", 26.0f, {DmgType::Rupture})
+  }, SkillType::Basic);
 
   //* Skill 2 | Adventure: React
   inline const Skill IAI_SLASH("Iai Slash", {
@@ -74,7 +79,7 @@ namespace mc_ls
 
   //* All skills, to iterate over them
   inline const std::vector<Skill> ALL = {
-    CHAIN_SLASH, EVADE, SPIRIT_SLASH, IAI_SLASH, SPIRIT_THRUST,
+    CHAIN_SLASH, EVADE, SPIRIT_SLASH, HIDDEN_VALUES, IAI_SLASH, SPIRIT_THRUST,
   };
 }
 

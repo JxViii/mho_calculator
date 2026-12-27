@@ -15,10 +15,10 @@
 class Midori : public LongSwordCharacter
 {
 public:
-  static constexpr double DROP_BONUS = 0.05; //* +5% global per stack
+  static constexpr double DROP_BONUS = 5; //* +5% per stack into the global bucket (a percentage, like every Buff)
   static constexpr int MAX_STACKS = 3;
 
-  Midori() : LongSwordCharacter("Midori", 1.35, 5.4, 0.0) {}
+  Midori() : LongSwordCharacter("Midori", 35, 5.4, 0.0) {} //* elem spec 35% (x1.35), Skill Boost 5.4%, ultimate 0%
 
   //* Data
   const std::vector<Skill> &skills() const override;

@@ -13,7 +13,7 @@
 class Mc_bow : public Character
 {
 public:
-  Mc_bow() : Character("Mc_bow", 1.25, 5.4, 0.0) {}
+  Mc_bow() : Character("Mc_bow", 25, 5.4, 0.0) {} //* elem spec 25% (x1.25)
 
   //* Data
   const std::vector<Skill> &skills() const override;

@@ -68,8 +68,7 @@ bool Buff::appliesTo(const Attack &attack, const Skill &skill, bool crit) const
 
 Buff Buff::stacked(int n) const
 {
-  const float value = (_type == BuffType::Global) ? 1 + (_value - 1) * n : _value * n;
-  return Buff(value, _type);
+  return Buff(_value * n, _type); //* every type is a percentage, globals included: +5% x 3 -> +15%
 }
 
 void Buff::nextHit(const Attack &attack, const Skill &skill)
@@ -93,6 +92,9 @@ BuffSet::BuffSet(const std::vector<Buff> &buffs, const Attack &attack, const Ski
     {
     case BuffType::Global:
       _global.push_back(buff);
+      break;
+    case BuffType::Global_Bucket:
+      _global_bucket.push_back(buff);
       break;
     case BuffType::Elemental:
       _elemental.push_back(buff);
@@ -118,6 +120,7 @@ BuffSet::BuffSet(const std::vector<Buff> &buffs, const Attack &attack, const Ski
 // Getters
 const std::vector<Buff> &BuffSet::getExternal() const { return _external; }
 const std::vector<Buff> &BuffSet::getGlobal() const { return _global; }
+const std::vector<Buff> &BuffSet::getGlobalBucket() const { return _global_bucket; }
 const std::vector<Buff> &BuffSet::getElemental() const { return _elemental; }
 const std::vector<Buff> &BuffSet::getPhysical() const { return _physical; }
 const std::vector<Buff> &BuffSet::getCrit() const { return _crit; }
@@ -130,6 +133,8 @@ const std::vector<Buff> &BuffSet::getType(BuffType type) const
   {
   case BuffType::Global:
     return _global;
+  case BuffType::Global_Bucket:
+    return _global_bucket;
   case BuffType::Elemental:
     return _elemental;
   case BuffType::Physical:
@@ -145,23 +150,27 @@ const std::vector<Buff> &BuffSet::getType(BuffType type) const
   }
 }
 
-double BuffSet::getBuff(BuffType type, bool mult) const
+double BuffSet::getBuff(BuffType type) const
 {
-  double res = mult ? 1.0 : 0.0; //* 1 for a product, 0 for a sum
-  if (mult)
+  //* Global: each one is a literal multiplier on the final damage -> 25 and 5 -> 1.25 x 1.05
+  if (type == BuffType::Global)
   {
+    double res = 1;
     for (Buff buff : getType(type))
     {
-      res *= buff.getValue();
+      res *= 1 + buff.getValue() / 100.0;
     }
+    return res;
   }
-  else{
-    for (Buff buff : getType(type))
-    {
-      res += buff.getValue();
-    }
+
+  //* Global_Bucket is its own bucket, so it brings its 1: 1 + 0.20 + 0.10 + ...
+  //* The rest start at 0, damage.hpp already adds the 1 to their bucket (1 + External + Elemental)
+  double res = (type == BuffType::Global_Bucket) ? 1 : 0;
+  for (Buff buff : getType(type))
+  {
+    res += buff.getValue() / 100.0;
   }
-  return mult ? res : res / 100.0;
+  return res;
 }
 
 /*

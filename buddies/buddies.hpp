@@ -15,14 +15,14 @@ namespace buddies
   //* All buddies, to iterate over them (add each new buddy here)
   inline const std::vector<Buddy> ALL = {
     Buddy("Kojiro",
-          BuddyTier({Buff(1.02f, Global), Buff(30, Elemental, DmgType::Rupture, BuffApp::Triggered)}),  // Tier 1
-          BuddyTier({Buff(1.035f, Global), Buff(40, Elemental, DmgType::Rupture, BuffApp::Triggered)}),  // Tier 2
-          BuddyTier({Buff(1.05f, Global), Buff(50, Elemental, DmgType::Rupture, BuffApp::Triggered)})
+          BuddyTier({Buff(2, Global), Buff(30, Elemental, DmgType::Rupture, BuffApp::Triggered)}),  // Tier 1
+          BuddyTier({Buff(3.5, Global), Buff(40, Elemental, DmgType::Rupture, BuffApp::Triggered)}),  // Tier 2
+          BuddyTier({Buff(5, Global), Buff(50, Elemental, DmgType::Rupture, BuffApp::Triggered)})
     ),
     Buddy("SSR Buddy Off Element",
-          BuddyTier({Buff(1.02f, Global)}),  // Tier 1
-          BuddyTier({Buff(1.035f, Global)}),  // Tier 2
-          BuddyTier({Buff(1.05f, Global)})
+          BuddyTier({Buff(2, Global)}),  // Tier 1
+          BuddyTier({Buff(3.5, Global)}),  // Tier 2
+          BuddyTier({Buff(5, Global)})
     )
   };
 

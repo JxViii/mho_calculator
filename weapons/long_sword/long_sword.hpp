@@ -8,7 +8,8 @@
 namespace ls
 {
   constexpr int SPIRIT_GAUGE_MAX = 3;
-  const std::vector<float> SPIRIT_GAUGE_MULT{1.0, 1.05, 1.10, 1.20};
+  //* Global dmg bonus of each level, as a percentage: none, white +5% (x1.05), yellow +10%, red +20%
+  const std::vector<float> SPIRIT_GAUGE_BONUS{0, 5, 10, 20};
 
   //* The most generic class I could do xd
   class SpiritGauge
@@ -16,15 +17,15 @@ namespace ls
   private:
     int _level = 0;
     bool _dropped = false; //* did the last hit lower it
-    std::vector<float> _mult = SPIRIT_GAUGE_MULT;
+    std::vector<float> _bonus = SPIRIT_GAUGE_BONUS; //* the ones in use (an insight can change them)
 
   public:
     int getLevel() const { return _level; }
     std::string getColor() const;
-    double mult() const { return _mult[_level]; }
+    double bonus() const { return _bonus[_level]; } //* percentage: 20 at red = x1.20
     bool dropped() const { return _dropped; }
 
-    void setSpiritGaugeMult(std::vector<float> mult) { _mult = mult; }
+    void setSpiritGaugeBonus(std::vector<float> bonus) { _bonus = bonus; }
 
     /*
      * Logic behind hits that increase or decrease gauge
@@ -45,7 +46,7 @@ namespace ls
     {
       _level = 0;
       _dropped = false;
-      _mult = SPIRIT_GAUGE_MULT;
+      _bonus = SPIRIT_GAUGE_BONUS;
     }
   };
 };

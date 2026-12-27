@@ -221,6 +221,8 @@ namespace
     {
     case BuffType::Global:
       return "global";
+    case BuffType::Global_Bucket:
+      return "global bucket";
     case BuffType::Elemental:
       return "elem";
     case BuffType::Physical:
@@ -236,12 +238,12 @@ namespace
     }
   }
 
-  //* One buff as text: "+8% elem", "x1.35 global". Conditions aren't shown yet
+  //* One buff as text: "+8% elem", "x1.35 global" (Buff(35, Global)), "+30% global bucket". Conditions aren't shown yet
   std::string buffText(const Buff &b)
   {
     std::ostringstream out;
     if (b.getType() == BuffType::Global)
-      out << "x" << b.getValue() << " global"; //* globals are stored as 1.XX
+      out << "x" << 1 + b.getValue() / 100.0 << " global"; //* stored as a percentage: 35 -> x1.35
     else
       out << "+" << b.getValue() << "% " << buffTypeName(b.getType());
     //* who it's for, if it names an attack or a skill: "Iai Slash", "Spirit Slash skill"
@@ -757,7 +759,7 @@ namespace
       printVisage(visage);
       printArmor(armor);
       std::cout << "  Core passive: +" << calc.core_passive << "% dmg"
-                << " | Elemental specialization: x" << character.elemSpec() << "\n"
+                << " | Elemental specialization: x" << 1 + character.elemSpec() / 100.0 << "\n"
                 << "  Skill Boost: +" << character.skillBoost() << "% (skills)"
                 << " | Ultimate: +" << character.ultBonus() << "% (ultimate)\n";
       printHzv(hzv);

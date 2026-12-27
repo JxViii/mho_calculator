@@ -1,0 +1,8 @@
+attack = 1719
+elemental_attack = 1354
+affinity = 64.54         # aff%
+elemental_crit = 18.55   # elemental crit damage %
+elemental_pct = 80.89    # elemental damage %
+dmg_pct = 1.01          # damage %
+food_pct = 20           # food damage %
+apex_level = 21

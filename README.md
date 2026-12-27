@@ -122,8 +122,8 @@ elemental = Elemental Attack × Crit × (1 + Dmg% + Elemental% + Buddy core pass
   - Non-Radiants weak to element: 80 / 95
   - Radiants weak to element 80 / 500
   - Radiants **NOT** weak to element 80 / [50-150]
-- **Buddy buffs**, at tiers 1 to 3, written as a list of `Buff`s: `BuddyTier({Buff(3.5, External), Buff(40, Elemental)})`
-  - **Damage buff**: `External`, added to Dmg%.
+- **Buddy buffs**, at tiers 1 to 3, written as a list of `Buff`s: `BuddyTier({Buff(3.5, Global), Buff(40, Elemental)})`
+  - **Damage buff**: `Global`, ×1.035 on the whole hit, a multiplier of its own (not yet confirmed in game against `External`, added to Dmg%).
   - **Core passive**: `Elemental`, so it only boosts the elemental part (added next to Elemental %).
   - **Elemental Damage %** would be `Elemental`, and **Elemental Crit Damage** `Elemental_Crit`.
   - **Affinity** isn't part of a buddy: it already shows in the character's stats tab in game, so it's in the stats you enter.
@@ -133,6 +133,10 @@ elemental = Elemental Attack × Crit × (1 + Dmg% + Elemental% + Buddy core pass
   - **Affinity** isn't part of a visage: it already shows in the character's stats tab in game, so it's in the stats you enter.
 - **Armor skill buffs**, one `Buff` per level: `ArmorSkill("Flawless", {Buff(3, External), Buff(6, External), Buff(9, External)})`
   - `External` is dmg% (both parts), `Physical` only boosts the physical part, `Elemental` only the elemental part.
+- **Every `Buff` value is a percentage, `Global` ones too**: `Buff(30, Global)` is +30% on the whole hit.
+  - `Global` (Elemental Specialization, buddies): each one **multiplies** the final damage: 25 and 5 = ×1.25 × 1.05.
+  - `Global_Bucket` (Spirit Gauge, Midori's drop stacks, insights like Humility): they **add up** into one multiplier: red gauge 20 + Humility 30 = ×1.50.
+  - `damage = (phys + elem) × MV × 0.4 × every Global × (1 + Global_Bucket sum)`
 
 
 ## What we do **NOT** take into account yet
