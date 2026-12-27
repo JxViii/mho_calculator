@@ -148,11 +148,11 @@ For example, red with 2 stacks is ×1.20 (gauge) × 1.10 (stacks) = **×1.32**.
 
 Only the visages in `midori_visages.hpp` can be chosen or compared for her. Each one can have a comment, which the menu shows.
 
-| Visage | Cost | Core elem | Elemental % | Note |
-|---|---|---|---|---|
-| Ruger Aidal | 3 | 0 | +24 | Only the +24% fire on hit; doesn't count the 5% affinity it also gives |
-| Kush Base | 3 | 0 | +24 | Only the +24% fire on hit |
-| Kush Conditions | 3 | +8 | +31 | Kushala with every condition met |
+| Visage | Buffs | Note |
+|---|---|---|
+| Ruger Aidal | +24% elem | Only the +24% fire on hit; doesn't count the 5% affinity it also gives |
+| Kush Base | +24% elem | Only the +24% fire on hit |
+| Kush Conditions | +8% elem (core), +31% elem | Kushala with every condition met |
 
 Fixed elemental bonuses from visages already appear in the character's Elemental % in game, so only the situational ones are entered here.
 

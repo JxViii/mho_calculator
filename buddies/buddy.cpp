@@ -2,22 +2,6 @@
 
 #include <stdexcept>
 
-// ---------- BuddyTier ----------
-
-// Constructors
-BuddyTier::BuddyTier(float dmg_buff, float aff_buff, float elem_dmg_buff, float elem_crit_buff, float core_passive)
-    : _dmg_buff(dmg_buff), _aff_buff(aff_buff), _elem_dmg_buff(elem_dmg_buff),
-      _elem_crit_buff(elem_crit_buff), _core_passive(core_passive)
-{
-}
-
-// Getters
-float BuddyTier::getDmgBuff() const { return _dmg_buff; }
-float BuddyTier::getAffBuff() const { return _aff_buff; }
-float BuddyTier::getElemDmgBuff() const { return _elem_dmg_buff; }
-float BuddyTier::getElemCritBuff() const { return _elem_crit_buff; }
-float BuddyTier::getCorePassive() const { return _core_passive; }
-
 // ---------- Buddy ----------
 
 // Constructors
