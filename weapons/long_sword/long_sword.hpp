@@ -7,8 +7,8 @@
 
 namespace ls
 {
-  constexpr double SPIRIT_GAUGE_MULT[] = {1.00, 1.05, 1.10, 1.20};
   constexpr int SPIRIT_GAUGE_MAX = 3;
+  const std::vector<float> SPIRIT_GAUGE_MULT{1.0, 1.05, 1.10, 1.20};
 
   //* The most generic class I could do xd
   class SpiritGauge
@@ -16,12 +16,15 @@ namespace ls
   private:
     int _level = 0;
     bool _dropped = false; //* did the last hit lower it
+    std::vector<float> _mult = SPIRIT_GAUGE_MULT;
 
   public:
     int getLevel() const { return _level; }
     std::string getColor() const;
-    double mult() const { return SPIRIT_GAUGE_MULT[_level]; }
+    double mult() const { return _mult[_level]; }
     bool dropped() const { return _dropped; }
+
+    void setSpiritGaugeMult(std::vector<float> mult) { _mult = mult; }
 
     /*
      * Logic behind hits that increase or decrease gauge
@@ -42,6 +45,7 @@ namespace ls
     {
       _level = 0;
       _dropped = false;
+      _mult = SPIRIT_GAUGE_MULT;
     }
   };
 };

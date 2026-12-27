@@ -1,10 +1,40 @@
 #include "buff.hpp"
 
+#include <algorithm>
+
 // ---------- Buff ----------
 
-bool Buff::matches(const Attack &attack, SkillType skill) const
+//* "Iai Slash - First Hit" is named after "Iai Slash": the same name, or the same followed by a space
+static bool namedAfter(const std::string &name, const std::string &base)
 {
-  if (_skill && *_skill != skill)
+  if (name == base)
+    return true;
+  return name.size() > base.size() && name.compare(0, base.size(), base) == 0 && name[base.size()] == ' ';
+}
+
+Buff &Buff::onlySkill(const std::string &skill_name)
+{
+  _skill_name = skill_name;
+  if (_timing == BuffApp::Static)
+    _timing = BuffApp::OnHit; //* a name condition on a buff that applies to every hit makes no sense
+  return *this;
+}
+
+Buff &Buff::onlyAttack(const std::string &attack_name)
+{
+  _attack_name = attack_name;
+  if (_timing == BuffApp::Static)
+    _timing = BuffApp::OnHit;
+  return *this;
+}
+
+bool Buff::matches(const Attack &attack, const Skill &skill) const
+{
+  if (_skill && *_skill != skill.getType())
+    return false;
+  if (!_skill_name.empty() && skill.getName() != _skill_name)
+    return false;
+  if (!_attack_name.empty() && !namedAfter(attack.getName(), _attack_name))
     return false;
   if (_dmg == DmgType::Default)
     return attack.getMv() > 0; //* Default = any hit that deals damage, whatever its types
@@ -13,37 +43,51 @@ bool Buff::matches(const Attack &attack, SkillType skill) const
   return true;
 }
 
-bool Buff::appliesTo(const Attack &attack, SkillType skill, bool crit) const
+int Buff::stacksFor(const Attack &attack, const Skill &skill, bool crit) const
 {
   switch (_timing)
   {
   case BuffApp::OnHit:
-    return matches(attack, skill);
+    return matches(attack, skill) ? 1 : 0;
   case BuffApp::Triggered:
-    return _active || matches(attack, skill); //* the hit that triggers it already gets it
+    //* the hit that adds a stack already gets it
+    return matches(attack, skill) ? std::min(_stacks + 1, _max_stacks) : _stacks;
   case BuffApp::Next:
-    return _active; //* the hit that triggers it doesn't, only the ones after
+    return _stacks; //* the hit that adds a stack doesn't, only the ones after
   case BuffApp::OnCrit:
-    return crit && matches(attack, skill);
+    return (crit && matches(attack, skill)) ? 1 : 0;
   default: //* Static
-    return true;
+    return 1;
   }
 }
 
-void Buff::nextHit(const Attack &attack, SkillType skill)
+bool Buff::appliesTo(const Attack &attack, const Skill &skill, bool crit) const
+{
+  return stacksFor(attack, skill, crit) > 0;
+}
+
+Buff Buff::stacked(int n) const
+{
+  const float value = (_type == BuffType::Global) ? 1 + (_value - 1) * n : _value * n;
+  return Buff(value, _type);
+}
+
+void Buff::nextHit(const Attack &attack, const Skill &skill)
 {
   if ((_timing == BuffApp::Triggered || _timing == BuffApp::Next) && matches(attack, skill))
-    _active = true;
+    _stacks = std::min(_stacks + 1, _max_stacks);
 }
 
 // ---------- BuffSet ----------
 
-BuffSet::BuffSet(const std::vector<Buff> &buffs, const Attack &attack, SkillType skill, bool crit)
+BuffSet::BuffSet(const std::vector<Buff> &buffs, const Attack &attack, const Skill &skill, bool crit)
 {
-  for (const Buff &buff : buffs)
+  for (const Buff &b : buffs)
   {
-    if (!buff.appliesTo(attack, skill, crit))
+    const int n = b.stacksFor(attack, skill, crit);
+    if (n == 0)
       continue; //* this buff doesn't boost this hit
+    const Buff buff = (n == 1) ? b : b.stacked(n); //* with its stacks: +3% x 3 -> +9%
 
     switch (buff.getType())
     {

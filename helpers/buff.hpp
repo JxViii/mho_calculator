@@ -3,6 +3,7 @@
 
 #include <vector>
 #include <optional>
+#include <string>
 
 #include "helpers/skill.hpp" //* SkillType, DmgType
 
@@ -28,6 +29,7 @@ enum class BuffApp
              //* e.g. "hitting a weak point gives fire +24%"
   OnCrit     //* only on hits that crit (and match the condition, if it has one)
              //* e.g. Critical Element: "elemental damage +15% when landing critical hits"
+             
   //* We dont take into account seconds yet xd
 };
 
@@ -38,6 +40,7 @@ enum class BuffApp
  *   Buff(5.4, External, SkillType::Skill) -> OnHit: only skills
  *   Buff(10, Elemental, DmgType::Rupture, BuffApp::Triggered) -> the first rupture hit and every hit after it
  *   Buff(24, Elemental, DmgType::Default, BuffApp::Next)      -> every hit after the first hit that deals damage
+ *   Buff(3, External, DmgType::Rupture, BuffApp::Next, 3)     -> +3% per rupture hit, up to 3 stacks (+9%), from the next hit
  */
 class Buff
 {
@@ -46,19 +49,21 @@ private:
   BuffType _type;
   BuffApp _timing = BuffApp::Static;
   std::optional<SkillType> _skill;
-  std::optional<DmgType> _dmg; 
-  bool _active = false; //* Triggered: has a matching hit happened yet in this combo
+  std::optional<DmgType> _dmg;
+  std::string _skill_name;  //* condition: only the attacks of this skill (empty = any)
+  std::string _attack_name; //* condition: only this attack and the hits named after it (empty = any)
+  int _max_stacks = 1; //* Triggered / Next: how many times matching hits can stack it (1 = just on/off)
+  int _stacks = 0;     //* Triggered / Next: how many stacks it has right now in this combo
 
 public:
   Buff(float value, BuffType type)
       : _value(value), _type(type) {}
-  //* No condition, only a timing: Buff(15, Elemental, BuffApp::OnCrit)
-  Buff(float value, BuffType type, BuffApp timing)
-      : _value(value), _type(type), _timing(timing) {}
-  Buff(float value, BuffType type, SkillType skill, BuffApp timing = BuffApp::OnHit)
-      : _value(value), _type(type), _timing(timing), _skill(skill) {}
-  Buff(float value, BuffType type, DmgType dmg, BuffApp timing = BuffApp::OnHit)
-      : _value(value), _type(type), _timing(timing), _dmg(dmg) {}
+  Buff(float value, BuffType type, BuffApp timing, int max_stacks = 1)
+      : _value(value), _type(type), _timing(timing), _max_stacks(max_stacks) {}
+  Buff(float value, BuffType type, SkillType skill, BuffApp timing = BuffApp::OnHit, int max_stacks = 1)
+      : _value(value), _type(type), _timing(timing), _skill(skill), _max_stacks(max_stacks) {}
+  Buff(float value, BuffType type, DmgType dmg, BuffApp timing = BuffApp::OnHit, int max_stacks = 1)
+      : _value(value), _type(type), _timing(timing), _dmg(dmg), _max_stacks(max_stacks) {}
 
   // Getters
   float getValue() const { return _value; }
@@ -66,19 +71,35 @@ public:
   BuffApp getTiming() const { return _timing; }
   std::optional<SkillType> getSkill() const { return _skill; }
   std::optional<DmgType> getDmg() const { return _dmg; }
-  bool isActive() const { return _active; }
+  bool isActive() const { return _stacks > 0; }
+  int getStacks() const { return _stacks; }
+  int getMaxStacks() const { return _max_stacks; }
+  const std::string &getSkillName() const { return _skill_name; }
+  const std::string &getAttackName() const { return _attack_name; }
 
-  //* Does this hit meet the condition (the skill type and/or damage type it asks for)
+  //* Name conditions. They go after the constructor and make a Static buff OnHit:
+  //*   Buff(20, External).onlySkill("Spirit Slash")      -> every attack of the Spirit Slash skill
+  //*   Buff(30, External).onlyAttack("Iai Slash")        -> "Iai Slash", "Iai Slash - First Hit", "Iai Slash - Second Hit"
+  //*   Buff(20, External).onlyAttack("Spirit Slash III") -> only that one ("Spirit Slash I" doesn't match "Spirit Slash II")
+  //* An attack matches if its name is the same, or the same followed by a space
+  Buff &onlySkill(const std::string &skill_name);
+  Buff &onlyAttack(const std::string &attack_name);
+
+  //* Does this hit meet the condition (the skill type, damage type, skill name and/or attack name it asks for)
   //* DmgType::Default means "any hit that deals damage": Rupture, Airborne... all count, 0 damage entries don't
-  bool matches(const Attack &attack, SkillType skill) const;
-  //* Does this buff boost this hit (Static: always, OnHit: if it matches,
-  //* Triggered: if it's already on or this hit turns it on, Next: only if it's already on)
+  bool matches(const Attack &attack, const Skill &skill) const;
+  //* How many stacks of this buff boost this hit (0 = it doesn't apply). Static / OnHit / OnCrit: 0 or 1
+  //*   Triggered: the stacks it already has + the one this hit adds (if it matches), up to max_stacks
+  //*   Next: only the stacks it already has (this hit's stack counts from the next hit)
   //* `crit`: is this hit a crit (only OnCrit buffs care)
-  bool appliesTo(const Attack &attack, SkillType skill, bool crit) const;
-  //* After a hit: a Triggered / Next buff stays on for the next hits if this hit matched
-  //TODO: Test this out
-  void nextHit(const Attack &attack, SkillType skill);
-  void reset() { _active = false; }
+  int stacksFor(const Attack &attack, const Skill &skill, bool crit) const;
+  //* Does this buff boost this hit (= stacksFor() > 0)
+  bool appliesTo(const Attack &attack, const Skill &skill, bool crit) const;
+  //* This buff with n stacks as one Buff: +3% x 3 stacks -> +9%. Globals (1.XX) add up the same way: x1.05 x 3 -> x1.15
+  Buff stacked(int n) const;
+  //* After a hit: a Triggered / Next buff gains a stack if this hit matched (up to max_stacks)
+  void nextHit(const Attack &attack, const Skill &skill);
+  void reset() { _stacks = 0; }
 };
 
 class BuffSet
@@ -93,10 +114,10 @@ private:
   std::vector<Buff> _physical_crit;
 
 public:
-  //* Sorts the buffs by BuffType, keeping only the ones that apply to this hit (Buff::appliesTo):
+  //* Sorts the buffs by BuffType, keeping only the ones that apply to this hit (Buff::stacksFor), each with its stacks:
   //* Static always, OnHit if the hit matches, Triggered if it's already on or this hit matches
   //* `crit`: build it for a crit (OnCrit buffs count) or for a normal hit (they don't)
-  BuffSet(const std::vector<Buff> &buffs, const Attack &attack, SkillType skill, bool crit);
+  BuffSet(const std::vector<Buff> &buffs, const Attack &attack, const Skill &skill, bool crit);
 
   // Getters
   const std::vector<Buff> &getExternal() const;

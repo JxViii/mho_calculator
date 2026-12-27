@@ -106,6 +106,7 @@ namespace
     mhoMath::Hzv hzv;
     std::vector<Hit> hits;
     ArmorSetup armor;
+    std::string insights; 
 
     Damage total() const
     {
@@ -243,14 +244,21 @@ namespace
       out << "x" << b.getValue() << " global"; //* globals are stored as 1.XX
     else
       out << "+" << b.getValue() << "% " << buffTypeName(b.getType());
+    //* who it's for, if it names an attack or a skill: "Iai Slash", "Spirit Slash skill"
+    const std::string target = !b.getAttackName().empty() ? b.getAttackName()
+                               : !b.getSkillName().empty() ? b.getSkillName() + " skill" : "";
     if (b.getTiming() == BuffApp::OnHit)
-      out << " (some hits)";
+      out << (target.empty() ? " (some hits)" : " (only " + target + ")");
     else if (b.getTiming() == BuffApp::OnCrit)
       out << " (on crits)";
     else if (b.getTiming() == BuffApp::Next)
       out << " (after a matching hit)";
     else if (b.getTiming() == BuffApp::Triggered)
       out << " (from a matching hit on)";
+    if (b.getMaxStacks() > 1)
+      out << " x up to " << b.getMaxStacks() << " stacks";
+    if (!target.empty() && b.getTiming() != BuffApp::OnHit)
+      out << " [" << target << "]";
     return out.str();
   }
 
@@ -286,6 +294,21 @@ namespace
     std::cout << "  Visage: " << v.getName() << " | " << buffsText(v.getBuffs()) << "\n";
     if (!v.getComment().empty())
       std::cout << "    Note: " << v.getComment() << "\n";
+  }
+
+  //* The active insights' names, or "none"
+  std::string insightsText(const Character &c)
+  {
+    std::string text;
+    for (const Insight *i : c.insights())
+      if (i->getActive())
+        text += (text.empty() ? "" : ", ") + i->getName();
+    return text.empty() ? "none" : text;
+  }
+
+  void printInsights(const std::string &text)
+  {
+    std::cout << "  Insights: " << text << "\n";
   }
 
   void printArmor(const ArmorSetup &a)
@@ -419,8 +442,8 @@ namespace
     std::vector<Buff> list = c.buffs; //* a copy: adding the character's buffs doesn't change c.buffs
     c.character->addHitBuffs(list); //* weapon (Spirit Gauge...) and exclusive trait, from the current state
     //* Only the buffs that apply to this hit: one set for a normal hit, one for a crit (OnCrit buffs only count there)
-    const BuffSet normal_buffs(list, attack, skill.getType(), false);
-    const BuffSet crit_buffs(list, attack, skill.getType(), true);
+    const BuffSet normal_buffs(list, attack, skill, false);
+    const BuffSet crit_buffs(list, attack, skill, true);
 
     const Stats &s = c.stats;
     auto hit = [&](mhoMath::CritMode mode, const BuffSet &buffs)
@@ -448,9 +471,9 @@ namespace
     for (Hit &h : hits)
     {
       h.dmg = attackDamage(c, *h.skill, *h.attack); //* uses the state before this hit
-      c.character->nextHit(*h.attack);              //* then the hit changes it for the next ones
+      c.character->nextHit(*h.attack, *h.skill); //* then the hit changes it for the next ones
       for (Buff &b : c.buffs)
-        b.nextHit(*h.attack, h.skill->getType());   //* a Triggered buff turns on if this hit matches
+        b.nextHit(*h.attack, *h.skill);   //* a Triggered buff turns on if this hit matches
     }
   }
 
@@ -653,6 +676,41 @@ namespace
     return setup;
   }
 
+  //* Lets the user turn each of the character's insights on or off. Does nothing if the character has none
+  void chooseInsights(Character &character)
+  {
+    const std::vector<Insight *> &list = character.insights();
+    if (list.empty())
+      return;
+
+    while (true)
+    {
+      title(character.name() + " - Insights");
+      for (std::size_t i = 0; i < list.size(); ++i)
+      {
+        std::cout << "  " << i + 1 << ") [" << (list[i]->getActive() ? "x" : " ") << "] " << std::left << std::setw(34)
+                  << list[i]->getName() << std::right << " cost " << list[i]->getCost();
+        if (!list[i]->getBuffs().empty()) //* custom insights make their buffs on each hit, the comment explains them
+          std::cout << " | " << buffsText(list[i]->getBuffs());
+        std::cout << "\n";
+        if (!list[i]->getComment().empty())
+          std::cout << "       Note: " << list[i]->getComment() << "\n";
+      }
+      std::cout << "  (a number turns that insight on/off)\n"
+                << "  C) Clear all\n"
+                << "  D) Done\n";
+
+      const int opt = readOption(static_cast<int>(list.size()), "CD");
+      if (opt == -'D')
+        return;
+      if (opt == -'C')
+        for (Insight *i : list)
+          i->setActive(false);
+      else
+        list[opt - 1]->setActive(!list[opt - 1]->getActive());
+    }
+  }
+
   //* Asks both hitzone values. Enter keeps the value in [brackets] (100 = 1:1)
   mhoMath::Hzv fillHzv(const mhoMath::Hzv &current = {})
   {
@@ -706,6 +764,18 @@ namespace
       const std::string status = character.status(); //* weapon + exclusive trait, empty if they have none
       if (!status.empty())
         std::cout << "  " << status << "\n";
+
+      //* Triggered / Next buffs that are on right now, with their stacks
+      std::string active;
+      for (const Buff &b : calc.buffs)
+        if (b.isActive())
+        {
+          active += (active.empty() ? "" : ", ") + buffText(Buff(b.getValue(), b.getType()));
+          if (b.getMaxStacks() > 1)
+            active += " (" + std::to_string(b.getStacks()) + "/" + std::to_string(b.getMaxStacks()) + " stacks)";
+        }
+      if (!active.empty())
+        std::cout << "  Active: " << active << "\n";
 
       //* Attacks grouped by skill, numbered across all skills. Each one shows its damage if you hit it NOW
       std::cout << std::fixed << std::setprecision(1);
@@ -794,6 +864,7 @@ namespace
       printBuddy(c.buddy);
       printVisage(*c.visage);
       printArmor(c.armor);
+      printInsights(c.insights);
       printHzv(c.hzv);
       printHits(c.hits, c.total());
     }
@@ -863,6 +934,9 @@ namespace
     BuddyChoice buddy = chooseBuddy();
     const Visage *visage = &chooseVisage(*character);
     ArmorSetup armor = chooseArmor(*character);
+    for (Insight *i : character->insights())
+      i->setActive(false); //* a new loadout starts with no insights
+    chooseInsights(*character);
     mhoMath::Hzv hzv = fillHzv();
     std::vector<Hit> last_hits; //* attacks of the last finished combo, for comparing visages
 
@@ -872,7 +946,7 @@ namespace
 
       if (hits)
       {
-        Combo combo{"", character->name(), stats, buddy, visage, hzv, *hits, armor};
+        Combo combo{"", character->name(), stats, buddy, visage, hzv, *hits, armor, insightsText(*character)};
         last_hits = *hits;
 
         title("Combo result");
@@ -880,6 +954,7 @@ namespace
         printBuddy(buddy);
         printVisage(*visage);
         printArmor(armor);
+        printInsights(combo.insights);
         printHzv(hzv);
         printHits(combo.hits, combo.total());
 
@@ -906,9 +981,10 @@ namespace
                   << "  5) Change hitzones\n"
                   << "  6) Change armor sets\n"
                   << "  7) Compare visages on the last combo\n"
+                  << "  8) Change insights\n"
                   << "  B) Back to main menu\n";
 
-        const int opt = readOption(7, "B");
+        const int opt = readOption(8, "B");
         if (opt == 2)
           stats = getStats(character->name(), stats);
         else if (opt == 3)
@@ -926,6 +1002,13 @@ namespace
           else
             compareVisages(*character, stats, buddy, *visage, hzv, armor, last_hits);
           again = true; //* back to this menu after comparing
+        }
+        else if (opt == 8)
+        {
+          if (character->insights().empty())
+            std::cout << "  " << character->name() << " has no insights yet.\n";
+          else
+            chooseInsights(*character);
         }
         else if (opt < 0)
           return;
