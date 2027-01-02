@@ -34,3 +34,8 @@ void Stats::setDmgPercentage(float dmg_percentage) { _dmg_percentage = dmg_perce
 void Stats::setPhysPercentage(float phys_percentage) { _phys_percentage = phys_percentage; }
 void Stats::setFoodDmgPercentage(int food_dmg_percentage) { _food_dmg_percentage = food_dmg_percentage; }
 void Stats::setApxLevel(int apx_level) { _apx_level = apx_level; }
+
+// Add functions
+void Stats::addAd(int ad) { _ad += ad; }
+void Stats::addElemAd(int elem_ad) { _elem_ad += elem_ad; }
+void Stats::addAff(float aff) { _aff += aff; }

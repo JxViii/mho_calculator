@@ -16,8 +16,8 @@ class Mc_ls : public LongSwordCharacter
 public:
   Mc_ls() : LongSwordCharacter("MC LS", 25, 5.4, 0.0)
   {
-    addInsight(&_iai_humility);
-    addInsight(&_lingering_spirit);
+    // addInsight(&_iai_humility);
+    // addInsight(&_lingering_spirit);
   }
 
   //* Data

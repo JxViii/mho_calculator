@@ -21,12 +21,12 @@ You need `g++` with C++17 support. The Makefile picks up every `.cpp` in the pro
 
 ### Using the menu
 
-1. **Choose a character**: Midori, Mc_bow or MC LS.
+1. **Choose a character**: Midori, Mc_bow, MC LS or MC HBG.
 2. **Load or enter your stats**: pick a stats file from `stats/` (see [Stats files](#stats-files)) or press `M` to type them by hand. The stats are Physical Attack, Elemental Attack, Affinity, Elemental Crit Damage, Elemental %, Physical %, Food buff % and Apex Traveler level. When typing them, press Enter to keep the value shown in `[brackets]`.
 3. **Choose a buddy** and its tier (1 to 3), or `N` for no buddy.
 4. **Choose a visage**, or `N` for no visage. A loadout has one visage, and only the character's own visages are listed.
 5. **Enter hitzone values** (HZV) for the weapon and the element. `100` means 1:1.
-6. **Build a combo**: pick attacks by number. `U` undoes the last hit, `F` finishes and saves the combo, `C` cancels it. For characters with the Spirit Gauge, `G` sets its level by hand (and Midori's drop stacks) (for example, to start a combo on red).
+6. **Build a combo**: pick attacks by number. `U` undoes the last hit, `F` finishes and saves the combo, `C` cancels it. For characters with the Spirit Gauge, `G` sets its level by hand (and Midori's drop stacks) (for example, to start a combo on red). Attacks you fire many times in a row (like MC HBG's Wyvernheart) ask how many hits when you pick them; they show up as one entry (`Wyvernheart x50`) and `U` removes them whole.
 7. Make another combo with the same setup, change the stats, buddy, visage or hitzones, start a new loadout, or list every combo saved in this session.
 8. **Compare visages**: reruns your last combo with each of the character's visages (and with none), keeping everything else the same. The results are sorted from most to least damage, with the % difference from your current visage.
 
@@ -68,10 +68,11 @@ make run STATS=stats/midori.txt   # same, through make
 | `buddies/buddies.hpp` | Preloaded buddies with their buffs at each tier. **New buddies are added here** |
 | `characters/long_sword/midori/` | Midori: her core passive (`midori.cpp`), her full moveset with motion values (`midori_skills.hpp`), the visages she can use (`midori_visages.hpp`) and how her mechanics work (`midori.md`). **New Midori visages are added there** |
 | `characters/long_sword/mc_ls/` | MC LS (Fated Adventurer, Long Sword): same structure as Midori, with `mc_ls.md` explaining his mechanics |
+| `characters/heavy_bowgun/mc_hbg/` | MC HBG (Fated Adventurer, Heavy Bowgun): same structure, no weapon mechanic. Visages, armor presets and the ultimate are still to add |
 | `helpers/stats_file.cpp` / `stats_file.hpp` | Reads stats from the `.txt` files in `stats/` |
 | `stats/` | Your stats files |
 | `visages/visage.hpp` | `Visage` class: name, a list of `Buff`s and a comment |
-| `armorSkills/armor_skill.cpp` / `armor_skill.hpp` | `ArmorSkill`: a name and one `Buff` per level |
+| `armorSkills/armor_skill.cpp` / `armor_skill.hpp` | `ArmorSkill`: a name and a list of `Buff`s per level |
 | `armorSkills/armor_skills_list.hpp` | Every armor skill with its buff at each level. **New armor skills are added here** |
 | `armorSkills/armor_set.cpp` / `armor_set.hpp` | `ArmorSet`: a preset of armor skills and levels (each character has its own in `characters/.../*_armor_sets.hpp`) |
 
@@ -131,7 +132,7 @@ elemental = Elemental Attack × Crit × (1 + Dmg% + Elemental% + Buddy core pass
   - **Elemental buffs** (core, elem dmg %...): only boost the elemental part (added next to Elemental %).
   - **Physical buffs**: only boost the physical part.
   - **Affinity** isn't part of a visage: it already shows in the character's stats tab in game, so it's in the stats you enter.
-- **Armor skill buffs**, one `Buff` per level: `ArmorSkill("Flawless", {Buff(3, External), Buff(6, External), Buff(9, External)})`
+- **Armor skill buffs**, a list of `Buff`s per level: `ArmorSkill("Flawless", {{Buff(3, External)}, {Buff(6, External)}, {Buff(9, External)}})`. A level can have more than one buff: `{Buff(10, External), Buff(5, Elemental)}`
   - `External` is dmg% (both parts), `Physical` only boosts the physical part, `Elemental` only the elemental part.
 - **Every `Buff` value is a percentage, `Global` ones too**: `Buff(30, Global)` is +30% on the whole hit.
   - `Global` (Elemental Specialization, buddies): each one **multiplies** the final damage: 25 and 5 = ×1.25 × 1.05.

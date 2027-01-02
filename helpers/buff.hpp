@@ -7,11 +7,17 @@
 
 #include "helpers/skill.hpp" //* SkillType, DmgType
 
-//* Every value is a percentage (30 = 30%)
+//* Every value is a percentage (30 = 30%), except the attack stats: those are flat points (50 = +50)
 enum BuffType
 {
   Global,        //* a multiplier of its own on the final damage: each one multiplies (25 and 5 -> x1.25 x 1.05)
   Global_Bucket, //* they add up into ONE multiplier on the final damage (20 + 10 -> x1.30)
+  //* Stat buffs: they're added to the stats before the hit is worked out,
+  //* so everything that reads the stats sees them (the core passive, the crit chance...)
+  //* Not OnCrit: the stats (affinity) decide if the hit crits, so they're set before that
+  Elemental_Attack, //* flat points on Elemental Attack (50 = +50)
+  Physical_Attack,  //* flat points on Physical Attack (50 = +50)
+  Affinity,         //* points on Affinity (5 = +5%)
   Elemental,
   Physical,
   External,
@@ -45,6 +51,8 @@ enum class BuffApp
  *   Buff(3, External, DmgType::Rupture, BuffApp::Next, 3)     -> +3% per rupture hit, up to 3 stacks (+9%), from the next hit
  *   Buff(25, Global)                                            -> x1.25 on the final damage, multiplies the other Globals
  *   Buff(30, Global_Bucket).onlyAttack("Iai Slash")             -> +30% into the global bucket, only on Iai Slash
+ *   Buff(50, Physical_Attack)                                   -> +50 Physical Attack on every hit
+ *   Buff(5, Affinity, DmgType::Rupture, BuffApp::Triggered)     -> +5% affinity from the first rupture hit on (core passive included)
  */
 class Buff
 {
@@ -114,6 +122,9 @@ private:
   std::vector<Buff> _global_bucket;
   std::vector<Buff> _elemental;
   std::vector<Buff> _physical;
+  std::vector<Buff> _elemental_attack;
+  std::vector<Buff> _physical_attack;
+  std::vector<Buff> _affinity;
   std::vector<Buff> _crit;
   std::vector<Buff> _elemental_crit;
   std::vector<Buff> _physical_crit;
@@ -130,6 +141,9 @@ public:
   const std::vector<Buff> &getGlobalBucket() const;
   const std::vector<Buff> &getElemental() const;
   const std::vector<Buff> &getPhysical() const;
+  const std::vector<Buff> &getElementalAttack() const;
+  const std::vector<Buff> &getPhysicalAttack() const;
+  const std::vector<Buff> &getAffinity() const;
   const std::vector<Buff> &getCrit() const;
   const std::vector<Buff> &getElementalCrit() const;
   const std::vector<Buff> &getPhysicalCrit() const;
@@ -138,6 +152,7 @@ public:
   /*
     * Global: the product of all of them (25 and 5 -> 1.25 x 1.05 = 1.3125)
     * Global_Bucket: their sum plus its own 1 (20 + 10 -> 1.30)
+    * Stat buffs (Elemental_Attack, Physical_Attack, Affinity): their plain sum, in the stat's units (50 + 30 -> 80)
     * The rest: sum of the buffs as a fraction (10 + 5 -> 0.15), damage.hpp adds the 1 to their bucket
   */
   double getBuff(BuffType type) const;

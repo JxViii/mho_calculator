@@ -102,6 +102,15 @@ BuffSet::BuffSet(const std::vector<Buff> &buffs, const Attack &attack, const Ski
     case BuffType::Physical:
       _physical.push_back(buff);
       break;
+    case BuffType::Elemental_Attack:
+      _elemental_attack.push_back(buff);
+      break;
+    case BuffType::Physical_Attack:
+      _physical_attack.push_back(buff);
+      break;
+    case BuffType::Affinity:
+      _affinity.push_back(buff);
+      break;
     case BuffType::Crit:
       _crit.push_back(buff);
       break;
@@ -123,6 +132,9 @@ const std::vector<Buff> &BuffSet::getGlobal() const { return _global; }
 const std::vector<Buff> &BuffSet::getGlobalBucket() const { return _global_bucket; }
 const std::vector<Buff> &BuffSet::getElemental() const { return _elemental; }
 const std::vector<Buff> &BuffSet::getPhysical() const { return _physical; }
+const std::vector<Buff> &BuffSet::getElementalAttack() const { return _elemental_attack; }
+const std::vector<Buff> &BuffSet::getPhysicalAttack() const { return _physical_attack; }
+const std::vector<Buff> &BuffSet::getAffinity() const { return _affinity; }
 const std::vector<Buff> &BuffSet::getCrit() const { return _crit; }
 const std::vector<Buff> &BuffSet::getElementalCrit() const { return _elemental_crit; }
 const std::vector<Buff> &BuffSet::getPhysicalCrit() const { return _physical_crit; }
@@ -139,6 +151,12 @@ const std::vector<Buff> &BuffSet::getType(BuffType type) const
     return _elemental;
   case BuffType::Physical:
     return _physical;
+  case BuffType::Elemental_Attack:
+    return _elemental_attack;
+  case BuffType::Physical_Attack:
+    return _physical_attack;
+  case BuffType::Affinity:
+    return _affinity;
   case BuffType::Crit:
     return _crit;
   case BuffType::Elemental_Crit:
@@ -159,6 +177,17 @@ double BuffSet::getBuff(BuffType type) const
     for (Buff buff : getType(type))
     {
       res *= 1 + buff.getValue() / 100.0;
+    }
+    return res;
+  }
+
+  //* Stat buffs: the plain sum, in the stat's own units -> +50 and +30 attack -> 80 (not 0.80)
+  if (type == BuffType::Elemental_Attack || type == BuffType::Physical_Attack || type == BuffType::Affinity)
+  {
+    double res = 0;
+    for (Buff buff : getType(type))
+    {
+      res += buff.getValue();
     }
     return res;
   }

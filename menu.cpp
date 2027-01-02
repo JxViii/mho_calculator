@@ -6,6 +6,7 @@
 #include "characters/long_sword/midori/midori.hpp"
 #include "characters/bow/mc_bow/mc_bow.hpp"
 #include "characters/long_sword/mc_ls/mc_ls.hpp"
+#include "characters/heavy_bowgun/mc_hbg/mc_hbg.hpp"
 #include "helpers/buff.hpp"
 #include "helpers/damage.hpp"
 #include "helpers/skill.hpp"
@@ -15,6 +16,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <iomanip>
 #include <iostream>
@@ -36,7 +38,8 @@ namespace
   Midori midori;
   Mc_bow mc_bow;
   Mc_ls mc_ls;
-  const std::vector<Character *> CHARACTERS = {&midori, &mc_bow, &mc_ls};
+  Mc_hbg mc_hbg;
+  const std::vector<Character *> CHARACTERS = {&midori, &mc_bow, &mc_ls, &mc_hbg};
 
   //* Chosen buddy and tier (no buddy = every buff 0)
   struct BuddyChoice
@@ -59,12 +62,13 @@ namespace
   {
     std::vector<ArmorChoice> skills;
 
-    //* The buff of each active armor skill at its level
+    //* Every buff of each active armor skill at its level (a level can have more than one)
     std::vector<Buff> buffs() const
     {
       std::vector<Buff> list;
       for (const ArmorChoice &a : skills)
-        list.push_back(a.skill->at(a.level));
+        for (const Buff &b : a.skill->at(a.level))
+          list.push_back(b);
       return list;
     }
   };
@@ -89,12 +93,22 @@ namespace
   };
 
   //* One attack added to a combo. The pointers point into the character's skill lists (they live for the whole program)
+  //* `times`: how many times in a row it was fired (1 unless the attack is repeatable, e.g. Wyvernheart)
   struct Hit
   {
     const Skill *skill;
     const Attack *attack;
-    Damage dmg; //* filled by replay()
+    int times;
+    Damage dmg; //* filled by replay(): the total of all `times` hits
   };
+
+  //* "Wyvernheart x50", or just the name when it was hit once
+  std::string hitName(const Hit &h)
+  {
+    if (h.times > 1)
+      return h.attack->getName() + " x" + std::to_string(h.times);
+    return h.attack->getName();
+  }
 
   struct Combo
   {
@@ -227,6 +241,12 @@ namespace
       return "elem";
     case BuffType::Physical:
       return "phys";
+    case BuffType::Elemental_Attack:
+      return "elem attack";
+    case BuffType::Physical_Attack:
+      return "attack";
+    case BuffType::Affinity:
+      return "affinity";
     case BuffType::Crit:
       return "crit dmg";
     case BuffType::Physical_Crit:
@@ -244,6 +264,8 @@ namespace
     std::ostringstream out;
     if (b.getType() == BuffType::Global)
       out << "x" << 1 + b.getValue() / 100.0 << " global"; //* stored as a percentage: 35 -> x1.35
+    else if (b.getType() == BuffType::Physical_Attack || b.getType() == BuffType::Elemental_Attack)
+      out << "+" << b.getValue() << " " << buffTypeName(b.getType()); //* flat points, no %: "+50 attack"
     else
       out << "+" << b.getValue() << "% " << buffTypeName(b.getType());
     //* who it's for, if it names an attack or a skill: "Iai Slash", "Spirit Slash skill"
@@ -362,7 +384,7 @@ namespace
       std::cout << "  " << std::left
                 << std::setw(4) << i + 1
                 << std::setw(20) << h.skill->getName()
-                << std::setw(36) << h.attack->getName()
+                << std::setw(36) << hitName(h)
                 << std::right << std::setw(8) << h.attack->getMv();
       printDamage(h.dmg);
       std::cout << "\n";
@@ -385,7 +407,7 @@ namespace
     BuddyTier buddy;
     const Visage *visage;
     mhoMath::Hzv hzv;
-    float core_passive;
+    float core_passive; //* from the stats as entered, for the menu. Each hit works it out again with its stat buffs
     Character *character; //* not const: replay() changes its state (gauge, stacks...)
     ArmorSetup armor;
     std::vector<Buff> buffs; //* built once by makeCalc. Not const: replay() turns the Triggered ones on and off
@@ -400,7 +422,7 @@ namespace
         Buff(s.getFoodDmgPercentage(), BuffType::External),
         Buff(s.getDmgPercentage(), BuffType::External), //* dmg% from the stats (visage Damage rolls...)
         Buff(mhoMath::apex_bonus(s.getApxLevel()) * 100, BuffType::External), //* apex level -> %
-        Buff(c.core_passive, BuffType::External),
+        //* The core passive isn't here: it depends on the stats, so attackDamage() works it out per hit (stat buffs included)
 
         //* Physical: physical part only
         Buff(s.getPhysPercentage(), BuffType::Physical), //* e.g. Ink of Might "Physical damage +12%"
@@ -431,29 +453,46 @@ namespace
     Calc c{
         base_stats,
         buddy.buffs(), &visage, hzv, 0.0f, &character, armor, {}};
-    c.core_passive = character.corePassive(c.stats);
-    c.buffs = baseBuffs(c);                          //* after the core passive, it's one of them
+    c.core_passive = character.corePassive(c.stats); //* only shown in the menu (attackDamage() uses the buffed stats)
+    c.buffs = baseBuffs(c);
     for (const Buff &b : character.buffs())          //* elem spec, Skill Boost, ultimate %
       c.buffs.push_back(b);
     return c;
   }
 
+  //* The stats plus the stat buffs in this set: +Physical Attack, +Elemental Attack, +Affinity
+  Stats withStatBuffs(Stats s, const BuffSet &b)
+  {
+    s.addAd(static_cast<int>(std::lround(b.getBuff(BuffType::Physical_Attack))));
+    s.addElemAd(static_cast<int>(std::lround(b.getBuff(BuffType::Elemental_Attack))));
+    s.addAff(static_cast<float>(b.getBuff(BuffType::Affinity)));
+    return s;
+  }
+
   //* Damage of one attack with the character's CURRENT state (gauge, stacks...). Doesn't change the state
   Damage attackDamage(const Calc &c, const Skill &skill, const Attack &attack)
   {
+    //* Fixed damage ignores the part's hitzones: it always hits as HZV 100/100 (stats, buffs and crits still count)
+    const mhoMath::Hzv hzv = attack.isFixed() ? mhoMath::Hzv{} : c.hzv; //* Hzv{} = 100 / 100
+
     std::vector<Buff> list = c.buffs; //* a copy: adding the character's buffs doesn't change c.buffs
     c.character->addHitBuffs(list); //* weapon (Spirit Gauge...) and exclusive trait, from the current state
-    //* Only the buffs that apply to this hit: one set for a normal hit, one for a crit (OnCrit buffs only count there)
+
+    //* 1. The stat buffs that apply to this hit go into the stats first (they can be conditional, so it's per hit)
+    const Stats s = withStatBuffs(c.stats, BuffSet(list, attack, skill, false));
+    //* 2. The core passive reads the stats, so it's worked out with the buffed ones (+affinity -> more core passive)
+    list.push_back(Buff(c.character->corePassive(s), BuffType::External));
+
+    //* 3. Only the buffs that apply to this hit: one set for a normal hit, one for a crit (OnCrit buffs only count there)
     const BuffSet normal_buffs(list, attack, skill, false);
     const BuffSet crit_buffs(list, attack, skill, true);
 
-    const Stats &s = c.stats;
     auto hit = [&](mhoMath::CritMode mode, const BuffSet &buffs)
     {
       const double phys = mhoMath::physical_atk(s.getAd(), s.getAff(), buffs, PHYS_CRIT_DMG_PCT,
-                                                c.hzv.weapon, mode);
+                                                hzv.weapon, mode);
       const double elem = mhoMath::elemental_atk(s.getElemAd(), s.getAff(), buffs, s.getElemCrit(),
-                                                 c.hzv.elem, mode);
+                                                 hzv.elem, mode);
       return mhoMath::skill_dmg(phys, elem, attack.getMv(), buffs);
     };
 
@@ -472,10 +511,14 @@ namespace
 
     for (Hit &h : hits)
     {
-      h.dmg = attackDamage(c, *h.skill, *h.attack); //* uses the state before this hit
-      c.character->nextHit(*h.attack, *h.skill); //* then the hit changes it for the next ones
-      for (Buff &b : c.buffs)
-        b.nextHit(*h.attack, *h.skill);   //* a Triggered buff turns on if this hit matches
+      h.dmg = {};
+      for (int i = 0; i < h.times; ++i) //* a repeatable attack: each hit with the state the previous one left
+      {
+        h.dmg += attackDamage(c, *h.skill, *h.attack); //* uses the state before this hit
+        c.character->nextHit(*h.attack, *h.skill); //* then the hit changes it for the next ones
+        for (Buff &b : c.buffs)
+          b.nextHit(*h.attack, *h.skill);   //* a Triggered buff turns on if this hit matches
+      }
     }
   }
 
@@ -645,8 +688,8 @@ namespace
         const ArmorSkill &s = list[i];
         std::cout << "  " << i + 1 << ") " << std::left << std::setw(34) << s.getName() << std::right
                   << " Lv " << levels[i] << "/" << s.maxLevel()
-                  << " | " << (levels[i] > 0 ? buffText(s.at(levels[i])) : "off")
-                  << " (max: " << buffText(s.at(s.maxLevel())) << ")\n";
+                  << " | " << (levels[i] > 0 ? buffsText(s.at(levels[i])) : "off")
+                  << " (max: " << buffsText(s.at(s.maxLevel())) << ")\n";
         if (!s.getComment().empty())
           std::cout << "       Note: " << s.getComment() << "\n";
       }
@@ -751,8 +794,12 @@ namespace
     while (true)
     {
       Damage total;
+      int hit_count = 0; //* counts every hit of a repeated attack (Wyvernheart x50 = 50)
       for (const Hit &h : hits)
+      {
         total += h.dmg;
+        hit_count += h.times;
+      }
 
       title(character.name() + " - Build combo");
       printBuddy(buddy);
@@ -796,6 +843,10 @@ namespace
           printDamage(attackDamage(calc, skill, attack));
           if (attack.getGauge() != Gauge::None)
             std::cout << (attack.getGauge() == Gauge::Up ? "  gauge +1" : "  gauge -1");
+          if (attack.getMaxRepeats() > 1)
+            std::cout << "  per hit, asks how many (1 to " << attack.getMaxRepeats() << ")";
+          if (attack.isFixed())
+            std::cout << "  fixed damage (HZV 100/100)";
           std::cout << "\n";
         }
       }
@@ -806,8 +857,8 @@ namespace
       else
       {
         for (std::size_t i = 0; i < hits.size(); ++i)
-          std::cout << (i ? " -> " : "") << hits[i].attack->getName();
-        std::cout << "\n  Hits: " << hits.size() << " | Running total: normal " << total.normal
+          std::cout << (i ? " -> " : "") << hitName(hits[i]);
+        std::cout << "\n  Hits: " << hit_count << " | Running total: normal " << total.normal
                   << " | crit " << total.crit << " | average " << total.avg << "\n";
       }
       std::cout << std::defaultfloat << std::setprecision(6);
@@ -830,7 +881,7 @@ namespace
           std::cout << "  Nothing to undo.\n";
         else
         {
-          std::cout << "  Removed: " << hits.back().attack->getName() << "\n";
+          std::cout << "  Removed: " << hitName(hits.back()) << "\n"; //* a repeated attack goes away whole
           hits.pop_back();
           replay(calc, hits); //* back to the state before that hit
         }
@@ -840,10 +891,15 @@ namespace
         return std::nullopt;
 
       const Option &o = options[opt - 1];
-      hits.push_back({o.skill, o.attack, {}});
+      int times = 1;
+      const int max_repeats = o.attack->getMaxRepeats();
+      if (max_repeats > 1) //* repeatable attack (e.g. Wyvernheart): ask how many times
+        times = readNumber<int>(o.attack->getName() + ": how many hits (1 to " + std::to_string(max_repeats) + ")",
+                                std::nullopt, 1, max_repeats);
+      hits.push_back({o.skill, o.attack, times, {}});
       replay(calc, hits); //* computes the new hit with the current state, then applies its changes
       const Damage &dmg = hits.back().dmg;
-      std::cout << "  + " << o.attack->getName() << std::fixed << std::setprecision(1)
+      std::cout << "  + " << hitName(hits.back()) << std::fixed << std::setprecision(1)
                 << ": normal " << dmg.normal << " | crit " << dmg.crit << " | average " << dmg.avg
                 << std::defaultfloat << std::setprecision(6) << "\n";
     }

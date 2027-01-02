@@ -29,7 +29,8 @@ enum class DmgType
   Supression,
   Parry,
   Seathe,
-  Haze
+  Haze,
+  Reload
 };
 
 //* Skill types
@@ -47,10 +48,21 @@ private:
   float _mv;
   Gauge _gauge;
   std::vector<DmgType> _types;
+  int _max_repeats = 1; //* 1 = a normal attack, one hit per pick
+  bool _fixed = false;  //* true = fixed damage: ignores the part's hitzones, always HZV 100/100
 
 public:
   Attack(const std::string &name, float mv, const std::vector<DmgType> &types = {DmgType::Default}, Gauge gauge = Gauge::None);
   Attack(const std::string &name, float mv, Gauge gauge);
+
+  //* For attacks you fire many times in a row: when you pick it, the menu asks how many times (1 to max)
+  //*   Attack("Wyvernheart", 22.0f, {DmgType::Combo}).repeatable(70) -> asks 1 to 70
+  Attack &repeatable(int max_repeats);
+
+  //* Fixed damage: the hit ignores the hitzones of the part it hits and always counts as HZV 100/100
+  //* Stats, buffs and crits still apply like on any other hit
+  //*   Attack("Sticky Ammo", 87.0f, {DmgType::Rupture}).setFixed() -> same damage on any part
+  Attack &setFixed();
 
   // Getters
   const std::string &getName() const;
@@ -58,6 +70,8 @@ public:
   Gauge getGauge() const;
   const std::vector<DmgType> &getTypes() const;
   bool hasType(DmgType type) const;
+  bool isFixed() const;
+  int getMaxRepeats() const;
 };
 
 class Skill

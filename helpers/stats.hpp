@@ -45,6 +45,12 @@ public:
   void setPhysPercentage(float phys_percentage);
   void setFoodDmgPercentage(int food_dmg_percentage);
   void setApxLevel(int apx_level);
+
+  // Add functions
+  //* Add to a stat, for the stat buffs (Buff(50, Physical_Attack), Buff(5, Affinity)...)
+  void addAd(int ad);
+  void addElemAd(int elem_ad);
+  void addAff(float aff);
 };
 
 #endif

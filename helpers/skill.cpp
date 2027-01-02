@@ -18,11 +18,25 @@ Attack::Attack(const std::string &name, float mv, Gauge gauge)
 {
 }
 
+Attack &Attack::repeatable(int max_repeats)
+{
+  _max_repeats = std::max(1, max_repeats); //* at least 1: every attack can be hit once
+  return *this;
+}
+
+Attack &Attack::setFixed()
+{
+  _fixed = true;
+  return *this;
+}
+
 // Getters
 const std::string &Attack::getName() const { return _name; }
 float Attack::getMv() const { return _mv; }
 Gauge Attack::getGauge() const { return _gauge; }
 const std::vector<DmgType> &Attack::getTypes() const { return _types; }
+bool Attack::isFixed() const { return _fixed; }
+int Attack::getMaxRepeats() const { return _max_repeats; }
 
 bool Attack::hasType(DmgType type) const
 {
